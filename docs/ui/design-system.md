@@ -4,7 +4,7 @@
 > (`design/stitch/DESIGN-SYSTEM.md` and `frontend/src/styles.css`). It is reused here so both products look alike.
 > **Rules for this project:** plain CSS custom properties in one shared `styles.css`, no UI framework (no Tailwind,
 > Bootstrap or Material), system font fallbacks if Geist or Inter are not installed. See FR-UIX-006 and FR-UIX-008 in
-> [requirements.md](../requirements.md).
+> [srs.md](../srs.md).
 > **Chat-specific notes** are in section 0. Everything from section 1 onward is copied from the source and is a visual
 > reference only. Items that mention cameras, alerts or monitoring do not apply to this product and are ignored.
 

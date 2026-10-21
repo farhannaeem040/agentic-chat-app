@@ -1,6 +1,6 @@
 # Architecture (high-level design)
 
-Parent: [product brief](product-brief.md). Requirements: [requirements.md](requirements.md). Rules: [business-rules.md](business-rules.md).
+Parent: [product brief](product-brief.md). Requirements and business rules: [srs.md](srs.md).
 
 Status: draft v1, 2026-10-21. Details that belong to one feature (exact payloads, table columns) are finalized in that
 feature's `specs/NNN-.../data-model.md` and `contracts/`. This file holds what is shared across features.
@@ -158,7 +158,7 @@ The request ID shown in an error message lets any user-visible failure be traced
 Argon2id passwords, HttpOnly cookies with a 15-minute access token and a rotating 7-day refresh token, CSRF protection by
 SameSite plus a custom header, login throttling, hashed single-use invite tokens, sanitized Markdown, strict input limits,
 user-scoped data access with tests, server-side role checks on every admin route, no secrets in images or code. Full list:
-section 4.1 of [requirements.md](requirements.md).
+section 4.1 of [srs.md](srs.md).
 
 ## 9. Deployment
 
@@ -199,6 +199,6 @@ Angular components hold presentation only and call services (NFR-MNT-003).
 
 ## 11. Open points
 
-- Final stream event payload shapes: decided in `specs/001-streaming-chat/contracts/`.
+- Final stream event payload shapes: decided in `specs/003-model-and-stream/contracts/`.
 - Whether the configured provider and model return reasoning summaries (ASM-001). Verified early in MS3, and MS1 works without it.
 - Adding nginx or another proxy, TLS and a production deployment: later.

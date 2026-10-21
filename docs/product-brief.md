@@ -4,7 +4,7 @@
 **Owner:** Farhan Naeem
 **Status:** Draft v1, 2026-10-21
 
-Next documents: [requirements](requirements.md), [business rules](business-rules.md), [architecture](architecture.md), [roadmap](roadmap.md).
+Next documents: [SRS](srs.md), [architecture](architecture.md), [roadmap](roadmap.md).
 
 ## 1. Problem
 
@@ -36,7 +36,7 @@ limited per user.
 
 Long-term (cross-chat) memory, file or image upload, voice, sharing links, web search or any network tool, tables, charts
 or SQL answers in chat, single sign-on, email sending, a model picker, dark theme, other languages, native mobile apps.
-The full list is section 10 of [requirements.md](requirements.md).
+The full list is section 10 of [srs.md](srs.md).
 
 ## 5. How it is built
 
@@ -46,14 +46,15 @@ from the Sentinel design system ([ui/design-system.md](ui/design-system.md)). De
 
 ## 6. Milestones
 
-| Milestone | Outcome |
-|-----------|---------|
-| MS1 | Streaming chat with logging and Docker Compose |
+Four phases, each split into small milestones by track (backend, frontend, cross). Every milestone has a check you can run
+in minutes. The full list is in [roadmap.md](roadmap.md).
+
+| Phase | Outcome |
+|-------|---------|
+| MS1 | Streaming chat, with the base in place (backend base, frontend base, logging, Compose) |
 | MS2 | Login, admin user management, saved threads and Recents |
 | MS3 | Agent loop with tools, thinking display, usage budgets |
 | MS4 | Compaction |
-
-Exit criteria for each are in [roadmap.md](roadmap.md).
 
 ## 7. How we work
 

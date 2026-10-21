@@ -7,10 +7,10 @@
 | Date | 2026-10-21 |
 | Owner | Farhan Naeem |
 | Status | Draft. Items marked *Proposed* in §12 await confirmation. |
-| Related documents | [Product brief](product-brief.md), [Business rules](business-rules.md), [Architecture](architecture.md), [Roadmap](roadmap.md), design system under [ui/](ui/design-system.md). Feature specs live in `specs/` (Spec Kit). |
+| Related documents | [Product brief](product-brief.md), [Architecture](architecture.md), [Roadmap](roadmap.md), design system under [ui/](ui/design-system.md). Feature specs live in `specs/` (Spec Kit). |
 
 Priority key: **Must** (v1 is incomplete without it), **Should** (expected in v1, may slip), **Could** (nice to have).
-Milestone key: **MS1** streaming chat, **MS2** login, administration and saved threads, **MS3** agent loop, thinking display and cost controls, **MS4** compaction.
+Milestone key: **MS1** to **MS4** are the delivery phases: **MS1** streaming chat with the base in place, **MS2** login, administration and saved threads, **MS3** agent loop, thinking display and cost controls, **MS4** compaction. Each phase is split into small milestones (BE-xx backend, FE-xx frontend, X-xx cross) in [roadmap.md](roadmap.md).
 Numeric values (timeouts, limits, thresholds) are initial defaults and shall be configurable unless stated otherwise.
 
 ---
@@ -308,7 +308,7 @@ Targets apply at the load in ASM-002 on a developer-class machine, excluding mod
 | NFR-MNT-002 | The backend shall keep API, domain and persistence layers separate, with the model provider behind an interface. | Must |
 | NFR-MNT-003 | Angular components shall contain no business logic beyond presentation and calling services. | Must |
 | NFR-MNT-004 | Linting and type checks shall run in CI for both projects. | Should |
-| NFR-MNT-005 | Significant design decisions shall be recorded in the decisions log (docs/decisions.md). | Should |
+| NFR-MNT-005 | Significant design choices shall be recorded in the architecture document (docs/architecture.md). | Should |
 | NFR-MNT-006 | Code and architecture shall be as simple as possible: no layer, pattern or abstraction without a present need, small functions, clear names, early returns, and type hints (Python) or strict types (TypeScript) everywhere. A plan that adds structure shall justify it. | Must |
 | NFR-MNT-007 | Modern language features that shorten code without hiding intent shall be preferred (for example comprehensions, dataclasses or Pydantic models, `match`, f-strings, async/await, Angular signals and built-in control flow). Clever one-liners, metaprogramming and deep nesting shall not be used. The code shall stay readable to a developer with a C# background. | Must |
 
@@ -377,8 +377,22 @@ The design is in [architecture.md](architecture.md), section "Deployment". A rev
 
 ## 5. Business Rules
 
-| ID | Rule |
-|----|------|
+Shared rules that apply across features. Each has a stable ID and is referenced by specs and tests.
+
+| ID | Rule | Enforced by (examples) |
+|----|------|------------------------|
+| BR-001 | The system is closed: only users created by an Admin exist. There is no self-registration. | FR-ADM-001, FR-ADM-002 |
+| BR-002 | Each user has exactly one role: Admin or User. | FR-ADM-002, FR-ADM-008 |
+| BR-003 | Admins manage accounts and budgets but cannot read any user's threads or messages. | NFR-SEC-008, NFR-PRV-001 |
+| BR-004 | The daily token budget is checked before a run starts. | FR-USG-002 |
+| BR-005 | A thread has at most one active run at a time. | FR-CHT-009 |
+| BR-006 | Application tables are the source of truth for conversation state. The agent graph is rebuilt from them on every turn. No checkpointer is used in v1. | architecture.md |
+| BR-007 | The interface shows the full history. The model receives the compacted context. | FR-CMP-001, FR-CMP-007 |
+| BR-008 | An invite link is shown exactly once, at creation or regeneration, and can never be retrieved again. Only its hash is stored. | FR-ADM-003, NFR-SEC-007 |
+
+Adding a rule: give it the next free ID, state it in one sentence, and name the requirement that enforces it.
+
+----|------|
 | BR-001 | The system is closed: only Admin-created users exist. |
 | BR-002 | Each user has exactly one role: Admin or User. |
 | BR-003 | Admins manage accounts and budgets but cannot read any user's threads or messages. |
@@ -442,8 +456,38 @@ The design is in [architecture.md](architecture.md), section "Deployment". A rev
 
 ## 8. Requirements Traceability (Summary)
 
-| Milestone | Requirements delivered |
-|-----------|------------------------|
+Phase level. Small milestones are in [roadmap.md](roadmap.md).
+
+| Phase | Requirements delivered |
+|-------|------------------------|
+| MS1 | FR-CHT-001 to 004, 007 to 014; FR-AGT-006, 007, 009; FR-UIX-001, 005, 006, 008; NFR-TST-001, 002, 004; NFR-DEP-001 to 010, 012; logging foundation NFR-OBS-001 to 007, 011 to 017 |
+| MS2 | FR-AUT-001 to 007; FR-ADM-001 to 013; FR-THR (except 006); FR-UIX-002 to 004, 007; security and privacy NFRs for auth and isolation |
+| MS3 | FR-AGT-001 to 005, 008; FR-THK-001 to 007; FR-USG-001 to 006; FR-ADM-014; FR-THR-006; FR-CHT-005, 006 |
+| MS4 | FR-CMP-001 to 009 |
+
+MS1 by small milestone:
+
+| Milestone | Requirements |
+|-----------|--------------|
+| BE-01 | NFR-DEP-008; NFR-REL-005; NFR-MNT-002 |
+| BE-02 | NFR-OBS-001 to 007, 010 |
+| BE-03 | NFR-DEP-001, 005 to 007; NFR-REL-002, 006 |
+| BE-04 | FR-AGT-006, 007, 009 |
+| BE-05 | FR-CHT-001 to 003, 013; NFR-DEP-004; NFR-TST-002 |
+| BE-06 | FR-CHT-010, 011 |
+| BE-07 | FR-CHT-004, 009, 014 |
+| BE-08 | NFR-OBS-015 (server side), 016, 017 |
+| BE-09 | FR-AGT-007; ASM-001 |
+| FE-01 | FR-UIX-006, 008; NFR-OBS-011; NFR-MNT-004 |
+| FE-02 | FR-UIX-001, 005; NFR-COM-002 |
+| FE-03 | FR-CHT-001, 007, 008, 012 |
+| FE-04 | FR-CHT-002, 003; NFR-PRF-005; NFR-OBS-014 |
+| FE-05 | FR-CHT-004, 010, 013, 014; NFR-USA-001 |
+| FE-06 | NFR-OBS-012, 013, 015, 016, 019 |
+| X-01 | NFR-DEP-001 to 003, 009, 012; NFR-TST-004 |
+| X-02 | NFR-TST-001, 003 |
+
+-----------|------------------------|
 | MS1 | FR-CHT-001 to 004, 007 to 014; FR-AGT-006, 007, 009; FR-UIX-001, 005, 006, 008; NFR-TST-001, 002, 004; NFR-DEP-001 to 010, 012; logging foundation NFR-OBS-001 to 007, 011 to 017 |
 | MS2 | FR-AUT-001 to 007; FR-ADM-001 to 013; FR-THR (except 006); FR-UIX-002 to 004, 007; security and privacy NFRs for auth and isolation |
 | MS3 | FR-AGT-001 to 005, 008; FR-THK-001 to 007; FR-USG-001 to 006; FR-ADM-014; FR-THR-006; FR-CHT-005, 006 |
@@ -481,7 +525,7 @@ Long-term (cross-chat) memory, including memory tools, extraction and a Memory p
 | ID | Proposed decision | Status |
 |----|-------------------|--------|
 | P-1 | "ID" means the credential identifier (username-style) with an optional email. | Proposed |
-| P-2 | Admins cannot read other users' content (BR-003). | Accepted 2026-10-21 (D-007) |
-| P-3 | Users are onboarded by a one-time invite link, not a temporary password (FR-ADM-003). | Accepted 2026-10-21 (D-004) |
+| P-2 | Admins cannot read other users' content (BR-003). | Accepted 2026-10-21 |
+| P-3 | Users are onboarded by a one-time invite link, not a temporary password (FR-ADM-003). | Accepted 2026-10-21 |
 | P-4 | Main model name and reasoning-summary availability (ASM-001). | Open |
 | P-5 | Default limits (75% compaction threshold, 8 tool rounds, 10 messages per minute, 72-hour invites) are starting values to tune. | Proposed |
