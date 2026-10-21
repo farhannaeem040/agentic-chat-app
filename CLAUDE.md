@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+Agentic Chat Assistant: a ChatGPT-style web chat with an agentic backend loop, visible thinking, compaction and admin-managed
+users. Angular front end, FastAPI + LangGraph backend, PostgreSQL, a configurable model provider (OpenAI, Claude, Ollama, others), Docker Compose. Owner: Farhan Naeem.
+
+## Read in this order at the start of a session
+1. `docs/status.md`: where we are and the next step
+2. `docs/roadmap.md`: the current milestone only
+3. The active feature folder `specs/NNN-.../`: `spec.md`, `plan.md`, `tasks.md`
+4. `.specify/memory/constitution.md`: rules that always apply
+5. Only when the task touches them: `docs/requirements.md`, `docs/architecture.md`, `docs/business-rules.md`, `docs/decisions.md`, `docs/ui/`
+
+The `project-context` skill does this (start mode) and the end-of-session update (wrap-up mode).
+
+## How we work
+- Spec-driven: requirement, then spec, then plan, then tasks, then code and tests. Use Spec Kit commands for features.
+- The documents are the source of truth. Do not invent requirements. If code and a spec disagree, stop and ask.
+- Every spec and task cites requirement IDs (FR-, NFR-, BR-). Keep one place for each fact and link to it.
+- Work one feature at a time. Read and approve each generated spec, plan and tasks file before the next step.
+- Before finishing a task, update `docs/status.md`. Log any decision in `docs/decisions.md`.
+
+## Code style: simple first (very important)
+- Keep code and architecture as simple as possible. Do not add a layer, pattern, abstraction or dependency unless the current task needs it.
+- Use modern language features that make code shorter and still clear: comprehensions, dataclasses or Pydantic models, `match`, f-strings, async/await, Angular signals and built-in control flow.
+- No clever one-liners, metaprogramming or deep nesting. Small functions, clear names, early returns, full type hints (Python) and strict types (TypeScript).
+- The owner comes from C#. If you use a construct a C# developer would not recognise, add a one-line comment saying what it is.
+- If a plan needs more structure than the feature obviously requires, say why in the plan.
+
+## Non-negotiables (also in the constitution)
+- The model provider is chosen by `LLM_PROVIDER` (openai, anthropic, ollama, fake). Automated tests use `fake` by default and never spend credits. Logic that needs no model is tested without one.
+- At INFO and above, logs never contain message text, prompts or model output. `LOG_LEVEL=DEBUG` logs everything except secrets. Passwords, tokens, cookies, invite links and API keys are masked at every level.
+- Every data query is scoped to the logged-in user. Admin routes check the role on the server.
+- No secrets in code, images or git. Configuration comes from environment variables.
+- Conversation state lives in our own tables (BR-006). Plain CSS tokens, no UI framework.
+
+## Commands
+Filled in once the apps are scaffolded (feature 001):
+- Run everything: `docker compose up --build` then open http://localhost:8080
+- Backend tests: `docker compose run --rm app pytest`
+- Frontend tests and lint: see `frontend/README.md`
+
+## Layout
+`docs/` project documents, `specs/` feature specs, `backend/`, `frontend/`, `tests/` end-to-end, `.specify/` Spec Kit.
+Later: `backend/CLAUDE.md` and `frontend/CLAUDE.md` for stack-specific rules. They must not override this file.

@@ -1,0 +1,204 @@
+# Architecture (high-level design)
+
+Parent: [product brief](product-brief.md). Requirements: [requirements.md](requirements.md). Rules: [business-rules.md](business-rules.md).
+
+Status: draft v1, 2026-10-21. Details that belong to one feature (exact payloads, table columns) are finalized in that
+feature's `specs/NNN-.../data-model.md` and `contracts/`. This file holds what is shared across features.
+
+## 1. Overview
+
+```mermaid
+flowchart TB
+  subgraph Browser["Browser: Angular single-page app"]
+    shell["App shell, routes, guards"]
+    chat["Chat, stream client, thinking panel, Recents"]
+    admin["Admin users"]
+    logger["Logger, error capture, request ID"]
+  end
+  subgraph Docker["Docker Compose, private network"]
+    subgraph App["app container: FastAPI + LangGraph + built Angular files"]
+      rest["REST and auth"]
+      agent["Agent loop (LangGraph, tools)"]
+      ctx["Context, compaction, budgets, usage"]
+      log["Logging and request IDs"]
+    end
+    db[("db: PostgreSQL")]
+  end
+  openai["Model provider: OpenAI, Claude, Ollama, others"]
+  Browser -->|"HTTP and SSE, one origin"| App
+  App --> db
+  App -->|"HTTPS, streamed"| openai
+```
+
+Key properties:
+- **One origin.** The application container serves the built Angular files and the API, so cookies are first-party and no CORS setup is needed.
+- **Database as the source of truth** (BR-006). The agent graph is rebuilt from the database on every turn. The server keeps no conversation state in memory.
+- **Provider chosen by configuration.** `LLM_PROVIDER` selects `openai`, `anthropic`, `ollama` or `fake` (FR-AGT-007, FR-AGT-009). The backend uses LangChain chat models, which give every provider the same streaming, tool-calling and structured-output interface, so we write no client code of our own. `fake` is LangChain's scripted fake chat model, used for tests and offline work. Adding another provider means installing its LangChain package and adding an entry to `models.yaml`. See section 2.1.
+- **No reverse proxy in v1.** nginx can be added in front of the application later without changing application code (see decisions).
+
+## 2. Components
+
+| Component | Responsibility |
+|-----------|----------------|
+| Angular app | Shell and routing, chat UI, stream client (fetch-based SSE), Recents, admin users page, logger |
+| REST and auth | Login, sessions, CSRF protection, user and thread endpoints, admin endpoints, client-log endpoint |
+| Agent loop | LangGraph graph: model call, tool call, repeat, up to 8 rounds. Tools: `current_time`, `calculator` |
+| Model access | A small function builds the LangChain chat model for the selected provider from `models.yaml` and the environment, and turns reasoning output into `thinking_delta` events |
+| Context and compaction | Builds the model input from the system prompt, the thread summary and recent messages. Compacts at about 75% of the context window |
+| Usage and budgets | Records every model call, enforces the daily budget and rate limits before a run starts |
+| Logging | JSON logs with request, user, thread and run IDs. Redaction of sensitive fields. Client logs received and tagged `source=frontend` |
+| PostgreSQL | All application data |
+
+### 2.1 Model providers
+
+`backend/config/models.yaml` (illustrative, model names to be chosen):
+
+```yaml
+default_provider: ollama          # overridden by LLM_PROVIDER
+providers:
+  openai:
+    api_key_env: OPENAI_API_KEY
+    main: <model name>
+    small: <model name>
+    context_window: <tokens>
+    reasoning: true
+  anthropic:                      # Claude
+    api_key_env: ANTHROPIC_API_KEY
+    main: <model name>
+    small: <model name>
+    context_window: <tokens>
+    reasoning: true
+  ollama:
+    base_url: http://host.docker.internal:11434   # Ollama on the laptop, reached from Docker
+    main: <local model name>
+    small: <local model name>
+    context_window: <tokens>
+    reasoning: false
+  fake: {}                        # scripted, no model
+```
+
+Reasoning, if the provider returns any, becomes `thinking_delta` events in one place. When a provider has none, the thinking panel
+shows tool steps and "Working" (FR-THK-006). Model names are chosen later and kept only in this file. There is no plugin system of our own.
+
+## 3. Lifecycle of one message
+
+1. The browser posts the message with a client-generated message ID to the chat endpoint. The request carries an `X-Request-ID`.
+2. The server checks the session, the daily budget, the rate limit, and that the thread has no active run (BR-004, BR-005). Otherwise it returns a clear error.
+3. It stores the user message and a new assistant message with status `streaming`, then opens the event stream and sends `run_started`.
+4. It builds the context. If the estimated prompt is above about 75% of the model window, it compacts first and sends `compacted`.
+5. It calls the model with streaming. Reasoning summary fragments become `thinking_delta`, answer fragments become `text_delta`.
+6. If the model requests a tool, the server sends `tool_start`, runs the tool (20 s limit), sends `tool_end`, feeds the result back and calls the model again, up to 8 rounds.
+7. The assistant message is saved as it grows. On a normal end it is marked `complete`, usage is recorded and `usage` and `done` are sent. If the title is missing it is generated and `title` is sent.
+8. Stop cancels the run and marks the message `stopped`. A dropped connection cancels the run and marks the message `error` with the partial text kept.
+
+## 4. Stream events
+
+One event stream per turn (FR-CHT-003). The payloads are finalized in the first feature's `contracts/`.
+
+| Event | Meaning |
+|-------|---------|
+| `run_started` | Run, thread and message IDs |
+| `thinking_delta` | Fragment of the model's reasoning summary |
+| `tool_start`, `tool_end` | Tool step with label, status and duration |
+| `text_delta` | Fragment of the answer |
+| `title` | Generated thread title |
+| `compacted` | Number of messages summarized |
+| `usage` | Input and output tokens for the run |
+| `done` | Final status |
+| `error` | Error category and a user-safe message with the request ID |
+
+Responses are sent unbuffered with headers that stop intermediaries from buffering them (NFR-DEP-004).
+
+## 5. Data model (shared tables)
+
+| Table | Purpose | Notes |
+|-------|---------|-------|
+| `users` | Accounts | Credential identifier (unique, case-insensitive), display name, optional email, role, status (invited, active, disabled), password hash (Argon2id), daily token budget |
+| `invite_tokens` | One-time links | Hash of token, user, purpose (invite or reset), expiry, used time. Plain token is never stored (BR-008) |
+| `sessions` | Refresh tokens | Hash, user, expiry, revoked time. Rotated on use |
+| `threads` | Conversations | Owner, title, title source (generated or user), last activity time |
+| `messages` | Chat messages | Thread, role, text, status, client message ID (unique per thread), thinking text, prompt version, model |
+| `tool_steps` | Tool calls per assistant message | Name, label, status, duration, brief input and result summary |
+| `summaries` | Compaction output | Thread, summary text, range of messages covered, created time |
+| `usage_events` | Every model call | User, thread, message, model, kind (chat, compact, title), input and output tokens, estimated cost |
+| `audit_log` | Admin actions | Actor, target, action, time |
+| `settings` | Global settings | Global daily token cap |
+
+Rules: every row owned by a user is queried through a user-scoped repository (NFR-SEC-008). Deleting a thread or user removes
+related rows in one transaction with no soft delete (NFR-PRV-003).
+
+## 6. API (shared surface, draft)
+
+Base path `/api/v1`. All routes need a session except login, accept-invite and health. Exact shapes are finalized per feature.
+
+| Area | Endpoints |
+|------|-----------|
+| Session | `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/change-password`, `POST /auth/accept-invite`, `GET /me` |
+| Admin | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/{id}`, `POST /admin/users/{id}/disable`, `.../enable`, `DELETE /admin/users/{id}`, `POST /admin/users/{id}/invite`, `GET /admin/audit`, `GET /admin/usage`, `GET and PUT /admin/settings` |
+| Threads | `GET /threads`, `GET /threads/{id}`, `PATCH /threads/{id}`, `DELETE /threads/{id}` |
+| Chat | `POST /chat/stream` (new or existing thread, streamed), `POST /threads/{id}/stop`, `POST /threads/{id}/regenerate`, `POST /threads/{id}/compact` |
+| Usage | `GET /usage/today` |
+| Logs | `POST /client-logs` |
+| Operations | `GET /healthz`, `GET /readyz` (also available without the `/api/v1` prefix for container health checks) |
+
+## 7. Logging
+
+Backend: JSON lines on stdout (and a rotating file in development) with timestamp, level, logger, message, environment,
+version, request ID, user ID, thread ID and run ID. Categories: requests, authentication, admin actions, agent runs and
+tool calls, compaction. Security events use a separate `security` logger. Message text, prompts, model output and thread titles are not logged at INFO and above. Setting `LOG_LEVEL=DEBUG` also logs them, plus tool inputs and results and full request and response detail, for development only, with a startup warning. Passwords, tokens, cookies, invite links and API keys are masked at every level (NFR-OBS-005).
+
+Frontend: one `LoggerService` (no direct `console.*`), global error capture, an HTTP interceptor that stamps `X-Request-ID` and
+logs failures and slow calls, and stream lifecycle logging. Warnings and errors are batched to `POST /client-logs`, which
+validates, rate limits and writes them into the same log stream tagged `source=frontend`. Details: NFR-OBS-011 to 019.
+
+The request ID shown in an error message lets any user-visible failure be traced to its log lines (NFR-OBS-019).
+
+## 8. Security summary
+
+Argon2id passwords, HttpOnly cookies with a 15-minute access token and a rotating 7-day refresh token, CSRF protection by
+SameSite plus a custom header, login throttling, hashed single-use invite tokens, sanitized Markdown, strict input limits,
+user-scoped data access with tests, server-side role checks on every admin route, no secrets in images or code. Full list:
+section 4.1 of [requirements.md](requirements.md).
+
+## 9. Deployment
+
+Docker Compose with two services (NFR-DEP-001 to 012):
+
+| Service | Build | Published | Notes |
+|---------|-------|-----------|-------|
+| `db` | `postgres:16-alpine` | none | Named volume `pgdata`, health check `pg_isready` |
+| `app` | One multi-stage Dockerfile: build Angular, then copy the output into the Python image | `${WEB_PORT:-8080}` | Runs as non-root, applies migrations on start, serves API and Angular files, health check on `/readyz`. Starts after `db` is healthy |
+
+Single-page-app handling: the backend serves `index.html` for unknown non-API paths, and `/api/...` always takes priority.
+
+Run: `cp .env.example .env`, edit it, then `docker compose up --build` and open `http://localhost:8080`.
+First admin: `docker compose run --rm app python -m app.cli seed-admin` (prints a one-time invite link).
+
+Development: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up` runs the backend with reload and the Angular
+dev server (`ng serve`) with a proxy for `/api`. Extra ports are published on loopback only.
+
+Configuration is by environment variables only (see `.env.example`). Logs rotate at 10 MB x 5 files.
+Backup: `pg_dump` through `docker compose exec db`.
+
+## 10. Planned repository layout
+
+```
+agentic-chat-app/
+├── CLAUDE.md, README.md, docker-compose.yml, .env.example
+├── .claude/skills/project-context/
+├── .specify/                (Spec Kit: constitution, templates, scripts)
+├── docs/                    (this folder)
+├── specs/                   (one folder per feature: spec, plan, tasks, contracts, data-model)
+├── backend/                 (app/ api, agent, domain, db, core; migrations/; tests/; config/models.yaml)
+├── frontend/                (Angular: src/app/{auth,chat,admin,shell,shared}; styles.css tokens)
+└── tests/                   (end-to-end tests across both apps)
+```
+
+Backend layers stay separate: API, domain rules, persistence, and the model provider behind an interface (NFR-MNT-002).
+Angular components hold presentation only and call services (NFR-MNT-003).
+
+## 11. Open points
+
+- Final stream event payload shapes: decided in `specs/001-streaming-chat/contracts/`.
+- Whether the configured provider and model return reasoning summaries (ASM-001). Verified early in MS3, and MS1 works without it.
+- Adding nginx or another proxy, TLS and a production deployment: later.
