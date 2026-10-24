@@ -5,10 +5,10 @@ users. Angular front end, FastAPI + LangGraph backend, PostgreSQL, a configurabl
 
 ## Read in this order at the start of a session
 1. `docs/status.md`: where we are and the next step
-2. `docs/roadmap.md`: the current milestone only
+2. `docs/roadmap.md`: the current phase and its small milestones (BE-xx, FE-xx, X-xx) only
 3. The active feature folder `specs/NNN-.../`: `spec.md`, `plan.md`, `tasks.md`
-4. `.specify/memory/constitution.md`: rules that always apply
-5. Only when the task touches them: `docs/requirements.md`, `docs/architecture.md`, `docs/business-rules.md`, `docs/decisions.md`, `docs/ui/`
+4. Only when the task touches them: `docs/srs.md` (requirements and business rules), `docs/architecture.md`, `docs/ui/`
+5. `.specify/memory/constitution.md`: read last, but its rules always apply and override everything above
 
 The `project-context` skill does this (start mode) and the end-of-session update (wrap-up mode).
 
@@ -17,7 +17,7 @@ The `project-context` skill does this (start mode) and the end-of-session update
 - The documents are the source of truth. Do not invent requirements. If code and a spec disagree, stop and ask.
 - Every spec and task cites requirement IDs (FR-, NFR-, BR-). Keep one place for each fact and link to it.
 - Work one feature at a time. Read and approve each generated spec, plan and tasks file before the next step.
-- Before finishing a task, update `docs/status.md`. Log any decision in `docs/decisions.md`.
+- Before finishing a task, update `docs/status.md`.
 
 ## Code style: simple first (very important)
 - Keep code and architecture as simple as possible. Do not add a layer, pattern, abstraction or dependency unless the current task needs it.
@@ -34,10 +34,11 @@ The `project-context` skill does this (start mode) and the end-of-session update
 - Conversation state lives in our own tables (BR-006). Plain CSS tokens, no UI framework.
 
 ## Commands
-Filled in once the apps are scaffolded (feature 001):
-- Run everything: `docker compose up --build` then open http://localhost:8080
-- Backend tests: `docker compose run --rm app pytest`
-- Frontend tests and lint: see `frontend/README.md`
+- Run everything: `docker compose up --build` then open http://localhost:8090 (needs `.env`, copied from `.env.example`)
+- Backend tests: `docker compose run --rm app pytest` (rebuild with `docker compose build app` after code changes, or mount the source: `docker compose run --rm -v ./backend:/app -v ./.env.example:/app/.env.example app pytest`)
+- Backend lint and types: `docker compose run --rm app sh -c "ruff check . && ruff format --check . && mypy"`
+- New migration: change `backend/app/db/models.py`, then `docker compose run --rm -v ./backend:/app app alembic revision --autogenerate --rev-id NNNN -m "short name"`, then review the generated file by hand
+- Frontend tests and lint: see `frontend/README.md` (once feature 002 exists)
 
 ## Layout
 `docs/` project documents, `specs/` feature specs, `backend/`, `frontend/`, `tests/` end-to-end, `.specify/` Spec Kit.

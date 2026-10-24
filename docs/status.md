@@ -2,31 +2,31 @@
 
 Rewritten at the end of every session. Keep it under one page. Do not copy task or milestone progress here, link to it.
 
-**Last updated:** 2026-10-21
+**Last updated:** 2026-10-24
 
 ## Where we are
-- Setup is finished: documents written, Spec Kit installed, constitution v1.0.0 generated and reviewed.
-- Current phase: MS1, no milestone started. First are BE-01 and FE-01 ([roadmap](roadmap.md)).
-- Active feature spec: none yet. First are `001-backend-base` and `002-frontend-base`, which can run in parallel.
+- Phase MS1. BE-01, BE-02 and BE-03 are done ([roadmap](roadmap.md)): feature [`001-backend-base`](../specs/001-backend-base/spec.md) is implemented, all 58 [tasks](../specs/001-backend-base/tasks.md) checked off.
+- The backend runs with `docker compose up --build`: configuration checked at startup, `/healthz` and `/readyz`, JSON logs with request IDs and masking, security headers, PostgreSQL with Alembic migration `0001` (`users` with the development user, `threads`, `messages`).
+- 110 automated tests pass offline in about 4 seconds; ruff, format check and `mypy --strict` are clean. FR-to-test map: [test-coverage.md](../specs/001-backend-base/test-coverage.md).
 
 ## Done so far
-- GitHub repo `farhannaeem040/agentic-chat-app` (private). Local folder `D:\agentic-chat-app` has `origin` set.
-- Documents: SRS (requirements and business rules), product brief, architecture, roadmap, design system, CLAUDE.md, README with reading order, `project-context` skill.
-- Spec Kit initialised (Claude Code, PowerShell scripts). Constitution v1.0.0 ratified, with 9 principles including simple code readable by a C# developer.
-- Roadmap re-cut into very small milestones with separate backend (BE), frontend (FE) and cross (X) tracks.
+- Documents, Spec Kit, constitution v1.0.0, roadmap with BE/FE/X milestones, GitHub repo `farhannaeem040/agentic-chat-app` (private).
+- Feature 001 specified, clarified, planned (layers, SQLAlchemy, Alembic), analysed and implemented.
 
 ## In progress
-- Nothing. Nothing is committed yet.
+- Feature 001 is committed on branch `001-backend-base` (last commit `5320c50`).
+- Not committed: Principle X documentation pass over `backend/` (Workflow, Returns and sample blocks on route handlers, docstrings and example-value comments in `app/core`, `app/db` and `migrations`, one-line docstrings on tests). Comments and docstrings only; the code with docstrings removed parses to the same AST as `5320c50`. 110 tests, ruff and mypy pass as before.
 
 ## Next step
-1. Housekeeping: delete the Sync Impact Report comment at the top of `.specify/memory/constitution.md`; run `Remove-Item -Recurse -Force docs\skill-drafts`.
-2. Commit and push: "docs: project docs, Spec Kit setup, constitution v1.0.0 and small milestones".
-3. Answer the open questions below.
-4. Run `/speckit-specify` for `001-backend-base` (BE-01 to BE-03), then clarify, plan, tasks, analyze, implement.
+1. Review the 001 code, then commit and push (open a pull request to `main` if wanted).
+2. Start the next feature: `003-model-and-stream` (BE-04 to BE-07) or `002-frontend-base` (FE-01, FE-02), which can run in parallel.
 
 ## Blockers and open questions
-- Is a built-in development user OK for the first phase, with login arriving in MS2 (or swap the order)?
-- Which model or provider first (suggested: Ollama)? Needs laptop RAM and GPU to suggest a model.
+- Principle X (constitution v1.1.0) was applied from the owner's instructions, but `.specify/memory/constitution.md` is still v1.0.0 with principles I to IX. The amendment needs to be written and approved.
+- Starlette now warns that `httpx` with its test client is deprecated in favour of `httpx2`. Tests pass; switching is a one-line change to `requirements-dev.txt` once you agree (the plan names `httpx`).
+- NFR-MNT-004 asks for lint and type checks in CI. They run locally only; CI arrives with X-02.
+- Decided 2026-10-24: a refused CORS preflight never gets `Access-Control-Allow-Origin`, though Starlette still sends its fixed method and header lists (recorded in architecture.md section 6 and the 001 contract).
+- Which model or provider first (suggested: Ollama)? Needs laptop RAM and GPU to suggest a model. Needed for BE-04.
 - Meaning of "ID": login identifier with optional email?
 - Default usage limits (can wait until MS3).
 - Wireframes from Google Stitch are not yet created ([ui/stitch-designs.md](ui/stitch-designs.md)); needed before FE-02.

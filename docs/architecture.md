@@ -34,7 +34,7 @@ Key properties:
 - **One origin.** The application container serves the built Angular files and the API, so cookies are first-party and no CORS setup is needed.
 - **Database as the source of truth** (BR-006). The agent graph is rebuilt from the database on every turn. The server keeps no conversation state in memory.
 - **Provider chosen by configuration.** `LLM_PROVIDER` selects `openai`, `anthropic`, `ollama` or `fake` (FR-AGT-007, FR-AGT-009). The backend uses LangChain chat models, which give every provider the same streaming, tool-calling and structured-output interface, so we write no client code of our own. `fake` is LangChain's scripted fake chat model, used for tests and offline work. Adding another provider means installing its LangChain package and adding an entry to `models.yaml`. See section 2.1.
-- **No reverse proxy in v1.** nginx can be added in front of the application later without changing application code (see decisions).
+- **No reverse proxy in v1.** nginx can be added in front of the application later without changing application code.
 
 ## 2. Components
 
@@ -124,8 +124,14 @@ Responses are sent unbuffered with headers that stop intermediaries from bufferi
 | `audit_log` | Admin actions | Actor, target, action, time |
 | `settings` | Global settings | Global daily token cap |
 
-Rules: every row owned by a user is queried through a user-scoped repository (NFR-SEC-008). Deleting a thread or user removes
-related rows in one transaction with no soft delete (NFR-PRV-003).
+Rules: every row owned by a user is read through a query function in `backend/app/db/` that takes the user ID and filters
+by it; another user's row returns not-found like a missing one (NFR-SEC-008). There are no repository classes. Deleting a
+thread or user removes related rows in one transaction with no soft delete (NFR-PRV-003).
+
+Tables are SQLAlchemy 2.0 models (`backend/app/db/models.py`) and change only through reviewed Alembic revisions, applied
+on startup (NFR-REL-002, NFR-DEP-006). Relationships use `lazy="raise"`: related rows load only when a query asks for them.
+Built so far: `users` (minimal, with one development user), `threads`, `messages` (feature 001; columns in
+[specs/001-backend-base/data-model.md](../specs/001-backend-base/data-model.md)).
 
 ## 6. API (shared surface, draft)
 
@@ -141,11 +147,20 @@ Base path `/api/v1`. All routes need a session except login, accept-invite and h
 | Logs | `POST /client-logs` |
 | Operations | `GET /healthz`, `GET /readyz` (also available without the `/api/v1` prefix for container health checks) |
 
+Every response carries `X-Request-ID` and the security headers. Every error has one shape,
+`{"error": {"code", "message", "request_id"}}`, and validation errors add `fields` without the submitted values. Later
+features add their own `code` values. CORS allows only `APP_ORIGIN`; a refused preflight never gets
+`Access-Control-Allow-Origin`, although Starlette still sends its fixed method and header lists, which grant nothing on
+their own (owner decision, 2026-10-24). Details: [specs/001-backend-base/contracts/http-api.md](../specs/001-backend-base/contracts/http-api.md).
+
 ## 7. Logging
 
 Backend: JSON lines on stdout (and a rotating file in development) with timestamp, level, logger, message, environment,
 version, request ID, user ID, thread ID and run ID. Categories: requests, authentication, admin actions, agent runs and
-tool calls, compaction. Security events use a separate `security` logger. Message text, prompts, model output and thread titles are not logged at INFO and above. Setting `LOG_LEVEL=DEBUG` also logs them, plus tool inputs and results and full request and response detail, for development only, with a startup warning. Passwords, tokens, cookies, invite links and API keys are masked at every level (NFR-OBS-005).
+tool calls, compaction. Security events use a separate `security` logger. Message text, prompts, model output and thread titles are not logged at INFO and above. Setting `LOG_LEVEL=DEBUG` also logs them, plus tool inputs and results and full request and response detail, for development only, with a startup warning. `APP_ENV` (`development` or `production`, default `production`) guards this: in production a DEBUG level stops startup. Passwords, tokens, cookies, invite links and API keys are masked at every level (NFR-OBS-005).
+Masking happens in the one JSON formatter, so no line can skip it, including library lines (Uvicorn, SQLAlchemy, Alembic).
+Token counts (`*_tokens` numbers) and the browser tab `session_id` are deliberately left readable. SQL statements are never
+logged. Format and masking rules: [specs/001-backend-base/contracts/log-format.md](../specs/001-backend-base/contracts/log-format.md).
 
 Frontend: one `LoggerService` (no direct `console.*`), global error capture, an HTTP interceptor that stamps `X-Request-ID` and
 logs failures and slow calls, and stream lifecycle logging. Warnings and errors are batched to `POST /client-logs`, which
@@ -167,11 +182,11 @@ Docker Compose with two services (NFR-DEP-001 to 012):
 | Service | Build | Published | Notes |
 |---------|-------|-----------|-------|
 | `db` | `postgres:16-alpine` | none | Named volume `pgdata`, health check `pg_isready` |
-| `app` | One multi-stage Dockerfile: build Angular, then copy the output into the Python image | `${WEB_PORT:-8080}` | Runs as non-root, applies migrations on start, serves API and Angular files, health check on `/readyz`. Starts after `db` is healthy |
+| `app` | One multi-stage Dockerfile: build Angular, then copy the output into the Python image | `${WEB_PORT:-8090}` | Runs as non-root, applies migrations on start, serves API and Angular files, health check on `/readyz`. Starts after `db` is healthy |
 
 Single-page-app handling: the backend serves `index.html` for unknown non-API paths, and `/api/...` always takes priority.
 
-Run: `cp .env.example .env`, edit it, then `docker compose up --build` and open `http://localhost:8080`.
+Run: `cp .env.example .env`, edit it, then `docker compose up --build` and open `http://localhost:8090`.
 First admin: `docker compose run --rm app python -m app.cli seed-admin` (prints a one-time invite link).
 
 Development: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up` runs the backend with reload and the Angular
@@ -189,12 +204,28 @@ agentic-chat-app/
 ├── .specify/                (Spec Kit: constitution, templates, scripts)
 ├── docs/                    (this folder)
 ├── specs/                   (one folder per feature: spec, plan, tasks, contracts, data-model)
-├── backend/                 (app/ api, agent, domain, db, core; migrations/; tests/; config/models.yaml)
+├── backend/                 (app/ api, services, db, core; migrations/; tests/; config/models.yaml)
 ├── frontend/                (Angular: src/app/{auth,chat,admin,shell,shared}; styles.css tokens)
 └── tests/                   (end-to-end tests across both apps)
 ```
 
-Backend layers stay separate: API, domain rules, persistence, and the model provider behind an interface (NFR-MNT-002).
+Backend layers stay separate (NFR-MNT-002), the controller → service → data shape a C# developer expects:
+
+```text
+api/  ──calls──>  services/  ──calls──>  db/
+routes only       business rules         SQLAlchemy models, sessions, query functions
+```
+
+- `api/` holds FastAPI routes only. It never imports SQLAlchemy or opens a session.
+- `services/` holds business rules as plain async functions. A service opens a session, calls `db` query functions and
+  commits. It is created with the first rule (BE-06), not before.
+- `db/` holds the models, the engine and session factory, and every query.
+- `core/` holds cross-cutting code: configuration, logging, masking, the request middleware and the error shape.
+- One named exception: `/readyz` calls `db.session.ping_database()` directly, because a readiness ping has no rule.
+  A unit test (`backend/tests/unit/test_layers.py`) enforces these imports.
+- SQLAlchemy plays the part of EF Core and Alembic the part of EF Migrations, kept to their plain parts: no repository
+  classes, no unit-of-work wrapper, no lazy loading. The agent and model provider code arrive in later features.
+
 Angular components hold presentation only and call services (NFR-MNT-003).
 
 ## 11. Open points

@@ -6,8 +6,10 @@
 | Version | 0.1 (Draft for review) |
 | Date | 2026-10-21 |
 | Owner | Farhan Naeem |
-| Status | Draft. Items marked *Proposed* in §12 await confirmation. |
+| Status | Draft. Items still open or proposed in §12 await confirmation. |
 | Related documents | [Product brief](product-brief.md), [Architecture](architecture.md), [Roadmap](roadmap.md), design system under [ui/](ui/design-system.md). Feature specs live in `specs/` (Spec Kit). |
+
+**How to read this document:** it is a reference, not a story. Read §1 and §2 first, then §10 (out of scope). Use the rest by looking up an ID (for example FR-CHT-009) or by section when working on a feature. Business rules are in §5, the roadmap mapping is in §8.
 
 Priority key: **Must** (v1 is incomplete without it), **Should** (expected in v1, may slip), **Could** (nice to have).
 Milestone key: **MS1** to **MS4** are the delivery phases: **MS1** streaming chat with the base in place, **MS2** login, administration and saved threads, **MS3** agent loop, thinking display and cost controls, **MS4** compaction. Each phase is split into small milestones (BE-xx backend, FE-xx frontend, X-xx cross) in [roadmap.md](roadmap.md).
@@ -25,7 +27,7 @@ This document specifies the functional and non-functional requirements for versi
 
 In scope: authentication, administrator user management, conversation threads, streamed answers, thinking and tool-step display, a small tool set, short-term memory with compaction, usage and cost controls, and the single-page application shell.
 
-Out of scope: see §11.
+Out of scope: see §10.
 
 ### 1.3 Definitions
 
@@ -38,13 +40,17 @@ Out of scope: see §11.
 | Tool step | One call of a tool by the agent during a run. |
 | Compaction | Replacing older messages in the model's context with a summary, without deleting them from storage or the UI. |
 | Short-term memory | The messages and summary of the current thread. |
-| Credential identifier | The unique login ID of a user, as in the existing login design. |
+| Credential identifier | The unique login ID of a user, for example a username. An email address is optional. |
 | Invite link | A one-time link through which a user sets their first password or a new password after a reset. |
 | Stream event | One message in the server-to-browser event stream for a run. |
 
 ### 1.4 References
 
-Sentinel design system and Stitch design brief; project conventions (documentation is the source of truth; no invented requirements).
+- [Product brief](product-brief.md): why the product exists, goals and non-goals.
+- [Architecture](architecture.md): how the system is built (components, data model, API, deployment).
+- [Roadmap](roadmap.md): the order of delivery, in small milestones that point back to the requirement IDs in this document.
+- [Design system](ui/design-system.md): the Sentinel visual style used for the interface.
+- Project conventions: documentation is the source of truth, and no requirements are invented.
 
 ---
 
@@ -191,7 +197,7 @@ Local deployment with Docker Compose (two containers: the application, which ser
 | FR-CMP-008 | If compaction fails, the system shall fall back to dropping the oldest tool outputs and messages and shall show a notice, without failing the turn. | Must | MS4 |
 | FR-CMP-009 | If the context still exceeds the model limit after compaction, the system shall show a plain-language message suggesting a new chat. | Must | MS4 |
 
-### 3.9 Usage and Cost Control (USG)
+### 3.8 Usage and Cost Control (USG)
 
 | ID | Requirement | Priority | Milestone |
 |----|-------------|----------|-----------|
@@ -202,7 +208,7 @@ Local deployment with Docker Compose (two containers: the application, which ser
 | FR-USG-005 | The system shall limit each user to 10 messages per minute. | Must | MS3 |
 | FR-USG-006 | The system shall let an Admin set a global daily token cap that stops new runs when reached. | Should | MS3 |
 
-### 3.10 User Interface (UIX)
+### 3.9 User Interface (UIX)
 
 | ID | Requirement | Priority | Milestone |
 |----|-------------|----------|-----------|
@@ -221,96 +227,96 @@ Local deployment with Docker Compose (two containers: the application, which ser
 
 ### 4.1 Security (SEC)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-SEC-001 | Passwords shall be hashed with Argon2id and a per-user salt and shall never be logged or returned. | Must |
-| NFR-SEC-002 | Passwords shall be at least 12 characters and shall be rejected if on a common-password list. | Must |
-| NFR-SEC-003 | The access token shall last 15 minutes and the refresh token 7 days. Both shall be in HttpOnly, Secure (when not on localhost), SameSite=Lax cookies. The refresh token shall rotate on use, be stored hashed, and be revoked on logout, disable and password reset. | Must |
-| NFR-SEC-004 | State-changing requests shall be protected against CSRF using SameSite cookies plus a required custom header. | Must |
-| NFR-SEC-005 | CORS shall allow only the configured application origin with credentials. | Must |
-| NFR-SEC-006 | After 5 failed logins for an identifier and client address within 15 minutes, further attempts shall be delayed or blocked for 15 minutes, with a generic response. | Must |
-| NFR-SEC-007 | Invite tokens shall be random with at least 128 bits of entropy, stored hashed, single-use and time-limited. | Must |
-| NFR-SEC-008 | Every data access shall be scoped to the authenticated user in the data-access layer. Access to another user's resource shall return not-found. Automated tests shall cover this for every resource type. | Must |
-| NFR-SEC-009 | Every admin endpoint shall check the Admin role on the server. | Must |
-| NFR-SEC-010 | Rendered content shall be sanitized, raw HTML shall not be rendered, and external links shall use `rel="noopener noreferrer"`. | Must |
-| NFR-SEC-011 | Input limits shall apply: message 8,000 characters, request body 256 KB. | Must |
-| NFR-SEC-012 | Secrets shall come from environment variables only. `.env` shall be git-ignored, an `.env.example` shall be provided, and model provider API keys shall never reach the browser or logs. | Must |
-| NFR-SEC-013 | Tool results shall be treated as data, not instructions, and v1 tools shall have no network access. | Must |
-| NFR-SEC-014 | The backend shall send security headers: Content-Security-Policy, X-Content-Type-Options, frame-ancestors none, and Referrer-Policy. | Should |
-| NFR-SEC-015 | Dependency vulnerability scanning shall run in CI. | Should |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-SEC-001 | Passwords shall be hashed with Argon2id and a per-user salt and shall never be logged or returned. | Must | MS2 |
+| NFR-SEC-002 | Passwords shall be at least 12 characters and shall be rejected if on a common-password list. | Must | MS2 |
+| NFR-SEC-003 | The access token shall last 15 minutes and the refresh token 7 days. Both shall be in HttpOnly, Secure (when not on localhost), SameSite=Lax cookies. The refresh token shall rotate on use, be stored hashed, and be revoked on logout, disable and password reset. | Must | MS2 |
+| NFR-SEC-004 | State-changing requests shall be protected against CSRF using SameSite cookies plus a required custom header. | Must | MS2 |
+| NFR-SEC-005 | CORS shall allow only the configured application origin with credentials. | Must | MS1 |
+| NFR-SEC-006 | After 5 failed logins for an identifier and client address within 15 minutes, further attempts shall be delayed or blocked for 15 minutes, with a generic response. | Must | MS2 |
+| NFR-SEC-007 | Invite tokens shall be random with at least 128 bits of entropy, stored hashed, single-use and time-limited. | Must | MS2 |
+| NFR-SEC-008 | Every data access shall be scoped to the authenticated user in the data-access layer. Access to another user's resource shall return not-found. Automated tests shall cover this for every resource type. | Must | MS2 |
+| NFR-SEC-009 | Every admin endpoint shall check the Admin role on the server. | Must | MS2 |
+| NFR-SEC-010 | Rendered content shall be sanitized, raw HTML shall not be rendered, and external links shall use `rel="noopener noreferrer"`. | Must | MS1 |
+| NFR-SEC-011 | Input limits shall apply: message 8,000 characters, request body 256 KB. | Must | MS1 |
+| NFR-SEC-012 | Secrets shall come from environment variables only. `.env` shall be git-ignored, an `.env.example` shall be provided, and model provider API keys shall never reach the browser or logs. | Must | MS1 |
+| NFR-SEC-013 | Tool results shall be treated as data, not instructions, and v1 tools shall have no network access. | Must | MS3 |
+| NFR-SEC-014 | The backend shall send security headers: Content-Security-Policy, X-Content-Type-Options, frame-ancestors none, and Referrer-Policy. | Should | MS1 |
+| NFR-SEC-015 | Dependency vulnerability scanning shall run in CI. | Should | MS1 |
 
 ### 4.2 Privacy and Data (PRV)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-PRV-001 | Messages and summaries shall be readable only by their owner. | Must |
-| NFR-PRV-002 | Logs at normal levels shall not contain message text, passwords or tokens. | Must |
-| NFR-PRV-003 | Deleting a thread or user shall permanently remove the related rows in the same transaction, with no soft-delete. | Must |
-| NFR-PRV-004 | The application shall tell users that their messages are processed by an external model provider. | Should |
-| NFR-PRV-005 | Third-party tracing (such as LangSmith) shall be off by default and enabled only in a development environment with synthetic data. | Must |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-PRV-001 | Messages and summaries shall be readable only by their owner. | Must | MS2 |
+| NFR-PRV-002 | Logs at normal levels shall not contain message text, passwords or tokens. | Must | MS1 |
+| NFR-PRV-003 | Deleting a thread or user shall permanently remove the related rows in the same transaction, with no soft-delete. | Must | MS2 |
+| NFR-PRV-004 | The application shall tell users that their messages are processed by an external model provider. | Should | MS2 |
+| NFR-PRV-005 | Third-party tracing (such as LangSmith) shall be off by default and enabled only in a development environment with synthetic data. | Must | MS1 |
 
 ### 4.3 Performance (PRF)
 
 Targets apply at the load in ASM-002 on a developer-class machine, excluding model latency.
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-PRF-001 | `run_started` shall reach the browser within 500 ms (p95) of the request. | Must |
-| NFR-PRF-002 | The backend shall add no more than 150 ms (p95) between receiving a model token and emitting the matching event. | Must |
-| NFR-PRF-003 | The first Recents page shall load within 800 ms (p95) for a user with 1,000 threads. | Should |
-| NFR-PRF-004 | Opening a 200-message thread shall render within 1.5 s. | Should |
-| NFR-PRF-005 | The interface shall not block for more than 100 ms during streaming, and Markdown re-rendering shall be throttled to at most once per animation frame. | Must |
-| NFR-PRF-006 | Compaction shall not block the interface, and shall complete within 15 s typically. | Should |
-| NFR-PRF-007 | The initial JavaScript bundle shall not exceed 500 KB gzipped. | Should |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-PRF-001 | `run_started` shall reach the browser within 500 ms (p95) of the request. | Must | MS1 |
+| NFR-PRF-002 | The backend shall add no more than 150 ms (p95) between receiving a model token and emitting the matching event. | Must | MS1 |
+| NFR-PRF-003 | The first Recents page shall load within 800 ms (p95) for a user with 1,000 threads. | Should | MS2 |
+| NFR-PRF-004 | Opening a 200-message thread shall render within 1.5 s. | Should | MS2 |
+| NFR-PRF-005 | The interface shall not block for more than 100 ms during streaming, and Markdown re-rendering shall be throttled to at most once per animation frame. | Must | MS1 |
+| NFR-PRF-006 | Compaction shall not block the interface, and shall complete within 15 s typically. | Should | MS4 |
+| NFR-PRF-007 | The initial JavaScript bundle shall not exceed 500 KB gzipped. | Should | MS1 |
 
 ### 4.4 Reliability (REL)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-REL-001 | A backend restart shall not lose any persisted message. Interrupted runs shall be marked and keep their partial text. | Must |
-| NFR-REL-002 | Database migrations shall be versioned and repeatable. | Must |
-| NFR-REL-003 | Failures in title generation or compaction shall degrade gracefully and never fail the user's turn. | Must |
-| NFR-REL-004 | Every outbound call shall have a timeout. A run shall have an overall limit of 120 seconds, and transient provider errors shall be retried at most twice with backoff. | Must |
-| NFR-REL-005 | The backend shall expose `/healthz` and `/readyz` endpoints. | Must |
-| NFR-REL-006 | Foreign keys and cascade rules shall maintain referential integrity. | Must |
-| NFR-REL-007 | A documented backup and restore procedure shall exist for the database. | Could |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-REL-001 | A backend restart shall not lose any persisted message. Interrupted runs shall be marked and keep their partial text. | Must | MS1 |
+| NFR-REL-002 | Database migrations shall be versioned and repeatable. | Must | MS1 |
+| NFR-REL-003 | Failures in title generation or compaction shall degrade gracefully and never fail the user's turn. | Must | MS3 |
+| NFR-REL-004 | Every outbound call shall have a timeout. A run shall have an overall limit of 120 seconds, and transient provider errors shall be retried at most twice with backoff. | Must | MS1 |
+| NFR-REL-005 | The backend shall expose `/healthz` and `/readyz` endpoints. | Must | MS1 |
+| NFR-REL-006 | Foreign keys and cascade rules shall maintain referential integrity. | Must | MS1 |
+| NFR-REL-007 | A documented backup and restore procedure shall exist for the database. | Could | MS4 |
 
 ### 4.5 Usability (USA)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-USA-001 | The interface shall show the user's message and a working indicator within 200 ms of sending. | Must |
-| NFR-USA-002 | Error messages shall use plain language and shall not expose technical or backend detail. | Must |
-| NFR-USA-003 | An unsent draft shall survive navigation and page refresh. | Should |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-USA-001 | The interface shall show the user's message and a working indicator within 200 ms of sending. | Must | MS1 |
+| NFR-USA-002 | Error messages shall use plain language and shall not expose technical or backend detail. | Must | MS1 |
+| NFR-USA-003 | An unsent draft shall survive navigation and page refresh. | Should | MS1 |
 
 ### 4.6 Accessibility (ACC)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-ACC-001 | The application shall meet WCAG 2.1 AA, including text contrast of at least 4.5:1. | Must |
-| NFR-ACC-002 | Every function shall be operable by keyboard with a visible focus indicator. | Must |
-| NFR-ACC-003 | New assistant text shall be announced through a polite live region, throttled to avoid flooding. | Should |
-| NFR-ACC-004 | Dialogs shall trap focus and place initial focus on the safe action. | Must |
-| NFR-ACC-005 | Animations shall respect the reduced-motion setting. | Should |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-ACC-001 | The application shall meet WCAG 2.1 AA, including text contrast of at least 4.5:1. | Must | All |
+| NFR-ACC-002 | Every function shall be operable by keyboard with a visible focus indicator. | Must | All |
+| NFR-ACC-003 | New assistant text shall be announced through a polite live region, throttled to avoid flooding. | Should | MS1 |
+| NFR-ACC-004 | Dialogs shall trap focus and place initial focus on the safe action. | Must | MS2 |
+| NFR-ACC-005 | Animations shall respect the reduced-motion setting. | Should | MS1 |
 
 ### 4.7 Compatibility (COM)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-COM-001 | The application shall work in the latest two versions of Chrome, Edge, Firefox and Safari. | Must |
-| NFR-COM-002 | The layout shall work from 360 px width upward. | Must |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-COM-001 | The application shall work in the latest two versions of Chrome, Edge, Firefox and Safari. | Must | MS1 |
+| NFR-COM-002 | The layout shall work from 360 px width upward. | Must | MS1 |
 
 ### 4.8 Maintainability (MNT)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-MNT-001 | Every functional requirement shall map to at least one automated test or a documented manual check. | Must |
-| NFR-MNT-002 | The backend shall keep API, domain and persistence layers separate, with the model provider behind an interface. | Must |
-| NFR-MNT-003 | Angular components shall contain no business logic beyond presentation and calling services. | Must |
-| NFR-MNT-004 | Linting and type checks shall run in CI for both projects. | Should |
-| NFR-MNT-005 | Significant design choices shall be recorded in the architecture document (docs/architecture.md). | Should |
-| NFR-MNT-006 | Code and architecture shall be as simple as possible: no layer, pattern or abstraction without a present need, small functions, clear names, early returns, and type hints (Python) or strict types (TypeScript) everywhere. A plan that adds structure shall justify it. | Must |
-| NFR-MNT-007 | Modern language features that shorten code without hiding intent shall be preferred (for example comprehensions, dataclasses or Pydantic models, `match`, f-strings, async/await, Angular signals and built-in control flow). Clever one-liners, metaprogramming and deep nesting shall not be used. The code shall stay readable to a developer with a C# background. | Must |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-MNT-001 | Every functional requirement shall map to at least one automated test or a documented manual check. | Must | All |
+| NFR-MNT-002 | The backend shall keep API, domain and persistence layers separate, with the model provider behind an interface. | Must | MS1 |
+| NFR-MNT-003 | Angular components shall contain no business logic beyond presentation and calling services. | Must | MS1 |
+| NFR-MNT-004 | Linting and type checks shall run in CI for both projects. | Should | MS1 |
+| NFR-MNT-005 | Significant design choices shall be recorded in the architecture document (docs/architecture.md). | Should | All |
+| NFR-MNT-006 | Code and architecture shall be as simple as possible: no layer, pattern or abstraction without a present need, small functions, clear names, early returns, and type hints (Python) or strict types (TypeScript) everywhere. A plan that adds structure shall justify it. | Must | All |
+| NFR-MNT-007 | Modern language features that shorten code without hiding intent shall be preferred (for example comprehensions, dataclasses or Pydantic models, `match`, f-strings, async/await, Angular signals and built-in control flow). Clever one-liners, metaprogramming and deep nesting shall not be used. The code shall stay readable to a developer with a C# background. | Must | All |
 
 ### 4.9 Logging and Observability (OBS)
 
@@ -318,60 +324,60 @@ Logging serves two purposes: diagnosing problems, and auditing security-relevant
 
 **Backend**
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-OBS-001 | The backend shall write structured JSON logs, one object per line, with timestamp (UTC), level, logger name, message, environment and application version, plus request ID, user ID, thread ID and run ID wherever they apply. | Must |
-| NFR-OBS-002 | The log level shall be set by one configuration value (`LOG_LEVEL`, default INFO). Convention: DEBUG for full detail including content, INFO for normal events, WARNING for recoverable problems, ERROR for failed operations. | Must |
-| NFR-OBS-003 | The backend shall log the following event categories: (a) every request with method, route, status and duration; (b) authentication events (login success and failure, logout, lockout, session refresh failure, invite use); (c) administrator actions; (d) agent runs (start, each model call with model, token counts and latency, each tool call with name, duration and status, end with final status); (e) compaction (trigger, tokens before and after, outcome); (f) title generation failures. | Must |
-| NFR-OBS-004 | The backend shall accept an `X-Request-ID` header, generate one if absent, return it on every response, and include it in all log lines and in every error response body, so a user-visible error can be traced to its log lines. | Must |
-| NFR-OBS-005 | At INFO level and above, logs shall not contain message text, prompts, model output or thread titles, and shall carry lengths and token counts instead. At DEBUG level they shall also record that content, prompts, tool inputs and results, and full request and response detail. At every level a redaction filter shall mask passwords, tokens, cookies, invite links and API keys. DEBUG shall be used only for development, and the application shall log a startup warning when it is on. This supports NFR-PRV-002. | Must |
-| NFR-OBS-006 | The backend shall write logs to standard output. In development it shall also write a rotating file (10 MB per file, 5 files). The retention period shall be configurable (default 14 days). | Must |
-| NFR-OBS-007 | Unhandled exceptions shall be logged with a stack trace and request ID. The user shall see only a generic message plus the request ID. | Must |
-| NFR-OBS-008 | Run duration, tool-call count and error rate per run shall be recorded. | Should |
-| NFR-OBS-009 | The usage table shall allow cost to be reported by user, day and kind. | Must |
-| NFR-OBS-010 | Security events (NFR-OBS-003 b and c) shall be logged on a dedicated `security` logger so they can be filtered or routed separately. | Should |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-OBS-001 | The backend shall write structured JSON logs, one object per line, with timestamp (UTC), level, logger name, message, environment and application version, plus request ID, user ID, thread ID and run ID wherever they apply. | Must | MS1 |
+| NFR-OBS-002 | The log level shall be set by one configuration value (`LOG_LEVEL`, default INFO). Convention: DEBUG for full detail including content, INFO for normal events, WARNING for recoverable problems, ERROR for failed operations. A separate `APP_ENV` setting (`development` or `production`, default `production`) applies: with `APP_ENV=production` the backend shall refuse to start when `LOG_LEVEL=DEBUG`; with `development` it starts and logs a warning. | Must | MS1 |
+| NFR-OBS-003 | The backend shall log the following event categories: (a) every request with method, route, status and duration; (b) authentication events (login success and failure, logout, lockout, session refresh failure, invite use); (c) administrator actions; (d) agent runs (start, each model call with model, token counts and latency, each tool call with name, duration and status, end with final status); (e) compaction (trigger, tokens before and after, outcome); (f) title generation failures. | Must | MS1 |
+| NFR-OBS-004 | The backend shall accept an `X-Request-ID` header, generate one if absent, return it on every response, and include it in all log lines and in every error response body, so a user-visible error can be traced to its log lines. | Must | MS1 |
+| NFR-OBS-005 | At INFO level and above, logs shall not contain message text, prompts, model output or thread titles, and shall carry lengths and token counts instead. At DEBUG level they shall also record that content, prompts, tool inputs and results, and full request and response detail. At every level a redaction filter shall mask passwords, tokens, cookies, invite links and API keys. DEBUG shall be used only for development, and the application shall log a startup warning when it is on. This supports NFR-PRV-002. | Must | MS1 |
+| NFR-OBS-006 | The backend shall write logs to standard output. In development it shall also write a rotating file (10 MB per file, 5 files). The retention period shall be configurable (default 14 days). | Must | MS1 |
+| NFR-OBS-007 | Unhandled exceptions shall be logged with a stack trace and request ID. The user shall see only a generic message plus the request ID. | Must | MS1 |
+| NFR-OBS-008 | Run duration, tool-call count and error rate per run shall be recorded. | Should | MS3 |
+| NFR-OBS-009 | The usage table shall allow cost to be reported by user, day and kind. | Must | MS3 |
+| NFR-OBS-010 | Security events (NFR-OBS-003 b and c) shall be logged on a dedicated `security` logger so they can be filtered or routed separately. | Should | MS1 |
 
 **Frontend**
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-OBS-011 | The frontend shall provide one `LoggerService` with levels (debug, info, warn, error) and a configurable minimum level. Direct `console.*` calls shall be forbidden by a lint rule. Console output shall be enabled in development and limited to warn and above in production. | Must |
-| NFR-OBS-012 | The frontend shall capture unhandled errors (Angular error handler, `window.onerror` and unhandled promise rejections) and route them through the `LoggerService`. | Must |
-| NFR-OBS-013 | An HTTP interceptor shall add `X-Request-ID` to every API request and log failed requests (status, path without query string, duration, request ID) and requests slower than 3 seconds. | Must |
-| NFR-OBS-014 | The frontend shall log the stream lifecycle for each run: connection opened, time to first event, time to first text, event counts by type, normal end, abort, and error. Content shall not be logged. | Must |
-| NFR-OBS-015 | The frontend shall ship warn and error entries to the backend through `POST /api/v1/client-logs`, batched (at most every 10 seconds or 20 entries) and flushed on page unload. Shipping failures shall be dropped silently and shall never break the UI or loop. | Must |
-| NFR-OBS-016 | Each client log entry shall contain timestamp, level, message, route name, application version, a per-tab session ID, the request ID where known, and the browser name and version. It shall not contain message text, tokens, form values or URL query strings. | Must |
-| NFR-OBS-017 | The client-log endpoint shall require authentication (a limited anonymous allowance applies to the login page), validate a strict schema, accept at most 16 KB per request and 20 requests per minute per user, and truncate long messages. The backend shall write accepted entries to the log stream tagged `source=frontend` with the user ID and the client's request ID. | Must |
-| NFR-OBS-018 | The frontend shall record sampled performance entries at INFO level (time to first token, run duration, thread load time) to support NFR-PRF targets. | Could |
-| NFR-OBS-019 | When an error is shown to the user, the interface shall display the request ID (for example "Reference: 8f3a…") so it can be quoted when reporting a problem. | Should |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-OBS-011 | The frontend shall provide one `LoggerService` with levels (debug, info, warn, error) and a configurable minimum level. Direct `console.*` calls shall be forbidden by a lint rule. Console output shall be enabled in development and limited to warn and above in production. | Must | MS1 |
+| NFR-OBS-012 | The frontend shall capture unhandled errors (Angular error handler, `window.onerror` and unhandled promise rejections) and route them through the `LoggerService`. | Must | MS1 |
+| NFR-OBS-013 | An HTTP interceptor shall add `X-Request-ID` to every API request and log failed requests (status, path without query string, duration, request ID) and requests slower than 3 seconds. | Must | MS1 |
+| NFR-OBS-014 | The frontend shall log the stream lifecycle for each run: connection opened, time to first event, time to first text, event counts by type, normal end, abort, and error. Content shall not be logged. | Must | MS1 |
+| NFR-OBS-015 | The frontend shall ship warn and error entries to the backend through `POST /api/v1/client-logs`, batched (at most every 10 seconds or 20 entries) and flushed on page unload. Shipping failures shall be dropped silently and shall never break the UI or loop. | Must | MS1 |
+| NFR-OBS-016 | Each client log entry shall contain timestamp, level, message, route name, application version, a per-tab session ID, the request ID where known, and the browser name and version. It shall not contain message text, tokens, form values or URL query strings. | Must | MS1 |
+| NFR-OBS-017 | The client-log endpoint shall require authentication (a limited anonymous allowance applies to the login page), validate a strict schema, accept at most 16 KB per request and 20 requests per minute per user, and truncate long messages. The backend shall write accepted entries to the log stream tagged `source=frontend` with the user ID and the client's request ID. | Must | MS1 |
+| NFR-OBS-018 | The frontend shall record sampled performance entries at INFO level (time to first token, run duration, thread load time) to support NFR-PRF targets. | Could | MS1 |
+| NFR-OBS-019 | When an error is shown to the user, the interface shall display the request ID (for example "Reference: 8f3a…") so it can be quoted when reporting a problem. | Should | MS1 |
 
 ### 4.10 Testability and Deployability (TST)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-TST-001 | Automated tests shall run with the `fake` provider by default, offline and free. A small set of smoke tests may run against the `ollama` provider (free) or a hosted provider, using strict output limits, temperature 0 and structured output, and shall assert on structure, not exact wording. Logic that needs no model shall be tested without one. | Must |
-| NFR-TST-002 | The stream event contract shall be covered by automated tests. | Must |
-| NFR-TST-003 | An end-to-end smoke test shall cover login, send, streaming and stop. | Should |
-| NFR-TST-004 | A single command shall start the entire stack locally. | Must |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-TST-001 | Automated tests shall run with the `fake` provider by default, offline and free. A small set of smoke tests may run against the `ollama` provider (free) or a hosted provider, using strict output limits, temperature 0 and structured output, and shall assert on structure, not exact wording. Logic that needs no model shall be tested without one. | Must | MS1 |
+| NFR-TST-002 | The stream event contract shall be covered by automated tests. | Must | MS1 |
+| NFR-TST-003 | An end-to-end smoke test shall cover login, send, streaming and stop. | Should | MS1 |
+| NFR-TST-004 | A single command shall start the entire stack locally. | Must | MS1 |
 
 ### 4.11 Deployment (DEP)
 
 The design is in [architecture.md](architecture.md), section "Deployment". A reverse proxy such as nginx is deliberately not part of v1 and may be added later without application changes.
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| NFR-DEP-001 | The system shall run as two containers (database and application) defined in one `docker-compose.yml`, started with `docker compose up --build`. | Must |
-| NFR-DEP-002 | Only the application container shall publish a port to the host (default 8080). The database shall be reachable only on the private Compose network. | Must |
-| NFR-DEP-003 | The application container shall serve the built single-page application and the API from the same origin, with API routes taking priority over the single-page-app fallback. | Must |
-| NFR-DEP-004 | Streamed responses shall be sent unbuffered, with headers that stop intermediaries from buffering them, so a proxy can be added later without changing the application. | Must |
-| NFR-DEP-005 | Services shall start in dependency order using health checks (database, then application). | Must |
-| NFR-DEP-006 | The backend container shall apply pending database migrations on start, repeatably and without data loss. | Must |
-| NFR-DEP-007 | Database data shall persist in a named volume across restarts and rebuilds. | Must |
-| NFR-DEP-008 | All configuration shall come from environment variables. `.env.example` shall list every key. Startup shall fail with a clear message when a required value is missing. | Must |
-| NFR-DEP-009 | Backend and frontend images shall build without secrets and shall not contain `.env` or API keys. Backend containers shall run as a non-root user. | Must |
-| NFR-DEP-010 | `.env.example` shall list the provider configuration keys with a working default, and the application shall start and report a clear message if the selected provider cannot be reached or its key is missing. | Must |
-| NFR-DEP-011 | A development override shall provide hot reload for both applications and shall publish extra ports on loopback only. | Should |
-| NFR-DEP-012 | Container logs shall be rotated (10 MB x 5 files per service) and a documented command shall create the first administrator. | Must |
+| ID | Requirement | Priority | Milestone |
+|----|-------------|----------|-----------|
+| NFR-DEP-001 | The system shall run as two containers (database and application) defined in one `docker-compose.yml`, started with `docker compose up --build`. | Must | MS1 |
+| NFR-DEP-002 | Only the application container shall publish a port to the host (default 8090). The database shall be reachable only on the private Compose network. | Must | MS1 |
+| NFR-DEP-003 | The application container shall serve the built single-page application and the API from the same origin, with API routes taking priority over the single-page-app fallback. | Must | MS1 |
+| NFR-DEP-004 | Streamed responses shall be sent unbuffered, with headers that stop intermediaries from buffering them, so a proxy can be added later without changing the application. | Must | MS1 |
+| NFR-DEP-005 | Services shall start in dependency order using health checks (database, then application). | Must | MS1 |
+| NFR-DEP-006 | The backend container shall apply pending database migrations on start, repeatably and without data loss. | Must | MS1 |
+| NFR-DEP-007 | Database data shall persist in a named volume across restarts and rebuilds. | Must | MS1 |
+| NFR-DEP-008 | All configuration shall come from environment variables. `.env.example` shall list every key. Startup shall fail with a clear message when a required value is missing. | Must | MS1 |
+| NFR-DEP-009 | Backend and frontend images shall build without secrets and shall not contain `.env` or API keys. Backend containers shall run as a non-root user. | Must | MS1 |
+| NFR-DEP-010 | `.env.example` shall list the provider configuration keys with a working default, and the application shall start and report a clear message if the selected provider cannot be reached or its key is missing. | Must | MS1 |
+| NFR-DEP-011 | A development override shall provide hot reload for both applications and shall publish extra ports on loopback only. | Should | MS1 |
+| NFR-DEP-012 | Container logs shall be rotated (10 MB x 5 files per service) and a documented command shall create the first administrator. | Must | MS1 |
 
 ---
 
@@ -460,38 +466,34 @@ Phase level. Small milestones are in [roadmap.md](roadmap.md).
 
 | Phase | Requirements delivered |
 |-------|------------------------|
-| MS1 | FR-CHT-001 to 004, 007 to 014; FR-AGT-006, 007, 009; FR-UIX-001, 005, 006, 008; NFR-TST-001, 002, 004; NFR-DEP-001 to 010, 012; logging foundation NFR-OBS-001 to 007, 011 to 017 |
-| MS2 | FR-AUT-001 to 007; FR-ADM-001 to 013; FR-THR (except 006); FR-UIX-002 to 004, 007; security and privacy NFRs for auth and isolation |
-| MS3 | FR-AGT-001 to 005, 008; FR-THK-001 to 007; FR-USG-001 to 006; FR-ADM-014; FR-THR-006; FR-CHT-005, 006 |
-| MS4 | FR-CMP-001 to 009 |
+| MS1 | FR-AGT-006, 007, 009; FR-CHT-001 to 004, 007 to 014; FR-UIX-001, 005, 006, 008; NFR-ACC-003, 005; NFR-COM-001, 002; NFR-DEP-001 to 012; NFR-MNT-002 to 004; NFR-OBS-001 to 007, 010 to 019; NFR-PRF-001, 002, 005, 007; NFR-PRV-002, 005; NFR-REL-001, 002, 004 to 006; NFR-SEC-005, 010 to 012, 014, 015; NFR-TST-001 to 004; NFR-USA-001 to 003 |
+| MS2 | FR-ADM-001 to 013; FR-AUT-001 to 007; FR-THR-001 to 005, 007, 008; FR-UIX-002 to 004, 007; NFR-ACC-004; NFR-PRF-003, 004; NFR-PRV-001, 003, 004; NFR-SEC-001 to 004, 006 to 009 |
+| MS3 | FR-ADM-014; FR-AGT-001 to 005, 008; FR-CHT-005, 006; FR-THK-001 to 007; FR-THR-006; FR-USG-001 to 006; NFR-OBS-008, 009; NFR-REL-003; NFR-SEC-013 |
+| MS4 | FR-CMP-001 to 009; NFR-PRF-006; NFR-REL-007 |
+| All | NFR-ACC-001, 002; NFR-MNT-001, 005 to 007. These apply to every milestone and are checked in each one. |
 
 MS1 by small milestone:
 
 | Milestone | Requirements |
 |-----------|--------------|
-| BE-01 | NFR-DEP-008; NFR-REL-005; NFR-MNT-002 |
-| BE-02 | NFR-OBS-001 to 007, 010 |
+| BE-01 | NFR-DEP-008; NFR-REL-005; NFR-MNT-002; NFR-SEC-005, 012, 014 |
+| BE-02 | NFR-OBS-001 to 007, 010; NFR-PRV-002 |
 | BE-03 | NFR-DEP-001, 005 to 007; NFR-REL-002, 006 |
-| BE-04 | FR-AGT-006, 007, 009 |
-| BE-05 | FR-CHT-001 to 003, 013; NFR-DEP-004; NFR-TST-002 |
+| BE-04 | FR-AGT-006, 007, 009; NFR-PRV-005 |
+| BE-05 | FR-CHT-001 to 003, 013; NFR-DEP-004; NFR-TST-002; NFR-SEC-011; NFR-PRF-001, 002; NFR-REL-004 |
 | BE-06 | FR-CHT-010, 011 |
-| BE-07 | FR-CHT-004, 009, 014 |
+| BE-07 | FR-CHT-004, 009, 014; NFR-REL-001 |
 | BE-08 | NFR-OBS-015 (server side), 016, 017 |
 | BE-09 | FR-AGT-007; ASM-001 |
-| FE-01 | FR-UIX-006, 008; NFR-OBS-011; NFR-MNT-004 |
-| FE-02 | FR-UIX-001, 005; NFR-COM-002 |
-| FE-03 | FR-CHT-001, 007, 008, 012 |
+| FE-01 | FR-UIX-006, 008; NFR-OBS-011; NFR-MNT-003, 004; NFR-PRF-007; NFR-ACC-005 |
+| FE-02 | FR-UIX-001, 005; NFR-COM-002; NFR-COM-001 |
+| FE-03 | FR-CHT-001, 007, 008, 012; NFR-SEC-010; NFR-ACC-003; NFR-USA-003 |
 | FE-04 | FR-CHT-002, 003; NFR-PRF-005; NFR-OBS-014 |
-| FE-05 | FR-CHT-004, 010, 013, 014; NFR-USA-001 |
-| FE-06 | NFR-OBS-012, 013, 015, 016, 019 |
-| X-01 | NFR-DEP-001 to 003, 009, 012; NFR-TST-004 |
-| X-02 | NFR-TST-001, 003 |
+| FE-05 | FR-CHT-004, 010, 013, 014; NFR-USA-001; NFR-USA-002 |
+| FE-06 | NFR-OBS-012, 013, 015, 016, 019; NFR-OBS-018 |
+| X-01 | NFR-DEP-001 to 003, 009, 012; NFR-TST-004; NFR-DEP-010, 011 |
+| X-02 | NFR-TST-001, 003; NFR-SEC-015 |
 
------------|------------------------|
-| MS1 | FR-CHT-001 to 004, 007 to 014; FR-AGT-006, 007, 009; FR-UIX-001, 005, 006, 008; NFR-TST-001, 002, 004; NFR-DEP-001 to 010, 012; logging foundation NFR-OBS-001 to 007, 011 to 017 |
-| MS2 | FR-AUT-001 to 007; FR-ADM-001 to 013; FR-THR (except 006); FR-UIX-002 to 004, 007; security and privacy NFRs for auth and isolation |
-| MS3 | FR-AGT-001 to 005, 008; FR-THK-001 to 007; FR-USG-001 to 006; FR-ADM-014; FR-THR-006; FR-CHT-005, 006 |
-| MS4 | FR-CMP-001 to 009 |
 
 ---
 
@@ -520,12 +522,12 @@ Long-term (cross-chat) memory, including memory tools, extraction and a Memory p
 
 ---
 
-## 12. Items Pending Confirmation
+## 12. Open Items
+
+Accepted on 2026-10-21 and now part of the requirements: admins cannot read other users' content (BR-003), and users are onboarded by a one-time invite link (FR-ADM-003).
 
 | ID | Proposed decision | Status |
 |----|-------------------|--------|
 | P-1 | "ID" means the credential identifier (username-style) with an optional email. | Proposed |
-| P-2 | Admins cannot read other users' content (BR-003). | Accepted 2026-10-21 |
-| P-3 | Users are onboarded by a one-time invite link, not a temporary password (FR-ADM-003). | Accepted 2026-10-21 |
 | P-4 | Main model name and reasoning-summary availability (ASM-001). | Open |
 | P-5 | Default limits (75% compaction threshold, 8 tool rounds, 10 messages per minute, 72-hour invites) are starting values to tune. | Proposed |
