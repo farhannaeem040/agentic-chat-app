@@ -8,6 +8,7 @@ from tests.conftest import make_settings
 
 
 def test_app_starts_without_any_provider_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app starts and answers with no model key. Input: OPENAI_API_KEY and ANTHROPIC_API_KEY unset, GET /healthz."""
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 

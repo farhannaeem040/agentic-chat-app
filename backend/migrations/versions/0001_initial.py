@@ -23,6 +23,12 @@ DEV_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")  # app.db.models
 
 
 def upgrade() -> None:
+    """Create users, threads and messages with their constraints, then insert the development user.
+
+    Input: none (Alembic runs it inside the upgrade transaction). Output: none; afterwards
+    SELECT login_identifier FROM users returns one row, "dev".
+    """
+    # users: id, login_identifier, display_name, created_at; `users` is kept for the insert below
     users = op.create_table(
         "users",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -31,9 +37,11 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
+    # unique on lower(login_identifier): inserting "DEV" when "dev" exists fails
     op.create_index(
         "ux_users_login_identifier_lower", "users", [sa.literal_column("lower(login_identifier)")], unique=True
     )
+    # threads: owner_id must name an existing user; title_source is NULL, 'generated' or 'user'
     op.create_table(
         "threads",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -48,6 +56,8 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["owner_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
+    # messages: deleted with their thread; role 'user' or 'assistant'; status defaults to 'complete';
+    # client_message_id is unique within a thread: a second message with the same ID in that thread is rejected
     op.create_table(
         "messages",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -68,11 +78,16 @@ def upgrade() -> None:
     )
 
     # Alembic never runs a revision twice, so this inserts exactly one development user.
+    # row: id 00000000-0000-0000-0000-000000000001, login_identifier "dev", display_name "Development User"
     op.bulk_insert(users, [{"id": DEV_USER_ID, "login_identifier": "dev", "display_name": "Development User"}])
 
 
 def downgrade() -> None:
-    op.drop_table("messages")
-    op.drop_table("threads")
-    op.drop_index("ux_users_login_identifier_lower", table_name="users")
-    op.drop_table("users")
+    """Drop everything upgrade() created, children first so no foreign key blocks a drop.
+
+    Input: none. Output: none; after `alembic downgrade base` only the empty alembic_version table is left.
+    """
+    op.drop_table("messages")  # first: it references threads
+    op.drop_table("threads")  # next: it references users
+    op.drop_index("ux_users_login_identifier_lower", table_name="users")  # the case-insensitive unique index
+    op.drop_table("users")  # last: also removes the development user

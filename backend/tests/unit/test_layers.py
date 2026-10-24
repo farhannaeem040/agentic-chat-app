@@ -28,6 +28,7 @@ def layer_files(layer: str) -> list[Path]:
 
 
 def test_api_and_services_never_import_sqlalchemy() -> None:
+    """No file in app/api or app/services imports sqlalchemy. Input: every import statement in those folders."""
     offenders = [
         f"{path.relative_to(APP_DIR)}: {module}"
         for path in layer_files("api") + layer_files("services")
@@ -39,6 +40,7 @@ def test_api_and_services_never_import_sqlalchemy() -> None:
 
 
 def test_api_imports_db_only_for_the_readiness_ping() -> None:
+    """app/api imports app.db only as health.py's ping_database. Input: every app.db import under app/api."""
     offenders: list[str] = []
     for path in layer_files("api"):
         for module, names in imports_of(path):

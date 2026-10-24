@@ -47,6 +47,7 @@ def load_and_capture_error(capsys: pytest.CaptureFixture[str]) -> str:
 def test_missing_required_key_names_the_key(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], key: str, missing_as: str
 ) -> None:
+    """A required key that is absent or empty is reported by name. Input: POSTGRES_DB unset, or POSTGRES_DB=""."""
     if missing_as == "absent":
         monkeypatch.delenv(key)
     else:
@@ -71,6 +72,7 @@ def test_missing_required_key_names_the_key(
 def test_invalid_value_names_the_key_and_rule_but_not_the_value(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], key: str, value: str, expected: str
 ) -> None:
+    """A bad value prints the key and rule, never the value. Input: for example LOG_LEVEL=LOUD, POSTGRES_PORT=0."""
     monkeypatch.setenv(key, value)
 
     error = load_and_capture_error(capsys)
@@ -80,6 +82,7 @@ def test_invalid_value_names_the_key_and_rule_but_not_the_value(
 
 
 def test_debug_is_refused_in_production(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """DEBUG logging is refused in production. Input: LOG_LEVEL=DEBUG, APP_ENV=production."""
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("APP_ENV", "production")
 
@@ -89,12 +92,14 @@ def test_debug_is_refused_in_production(monkeypatch: pytest.MonkeyPatch, capsys:
 def test_debug_is_refused_when_app_env_is_absent(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """DEBUG is refused when APP_ENV is unset, since it defaults to production. Input: LOG_LEVEL=DEBUG only."""
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
 
     assert "LOG_LEVEL: DEBUG is not allowed when APP_ENV is production" in load_and_capture_error(capsys)
 
 
 def test_lower_case_log_level_is_accepted_in_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A lower-case level is accepted and upper-cased. Input: LOG_LEVEL=debug, APP_ENV=development."""
     monkeypatch.setenv("LOG_LEVEL", "debug")
     monkeypatch.setenv("APP_ENV", "development")
 
@@ -102,6 +107,7 @@ def test_lower_case_log_level_is_accepted_in_development(monkeypatch: pytest.Mon
 
 
 def test_defaults_match_the_contract() -> None:
+    """Optional keys default to the contract values. Input: only POSTGRES_DB, _USER and _PASSWORD are set."""
     settings = load_settings()
 
     assert settings.postgres_host == "db"
@@ -114,12 +120,14 @@ def test_defaults_match_the_contract() -> None:
 
 
 def test_https_origin_with_port_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An https origin with a port is a valid APP_ORIGIN. Input: APP_ORIGIN=https://chat.example.com:8443."""
     monkeypatch.setenv("APP_ORIGIN", "https://chat.example.com:8443")
 
     assert load_settings().app_origin == "https://chat.example.com:8443"
 
 
 def test_secret_values_lists_the_password() -> None:
+    """secret_values() returns the password and repr() hides it. Input: POSTGRES_PASSWORD=test-password-123."""
     settings: Settings = load_settings()
 
     assert settings.secret_values() == [TEST_PASSWORD]

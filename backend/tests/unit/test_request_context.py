@@ -63,6 +63,7 @@ def request_lines(log_lines: LogLines, message: str = "request") -> list[dict[st
 
 
 def test_valid_request_id_is_echoed(client: TestClient, log_lines: LogLines) -> None:
+    """A valid incoming ID is echoed and logged. Input: GET /healthz with X-Request-ID: manual-check-1."""
     response = client.get("/healthz", headers={"X-Request-ID": "manual-check-1"})
 
     assert response.headers["x-request-id"] == "manual-check-1"
@@ -71,6 +72,7 @@ def test_valid_request_id_is_echoed(client: TestClient, log_lines: LogLines) -> 
 
 @pytest.mark.parametrize("bad_id", ["", "a" * 129, "bad id!"])
 def test_invalid_request_id_is_replaced(client: TestClient, bad_id: str) -> None:
+    """An invalid ID is replaced by a new 32-character hex ID. Input: X-Request-ID "", 129 x "a", or "bad id!"."""
     response = client.get("/healthz", headers={"X-Request-ID": bad_id})
 
     assert GENERATED_ID.match(response.headers["x-request-id"])
@@ -90,6 +92,7 @@ def test_invalid_request_id_is_replaced(client: TestClient, bad_id: str) -> None
     ],
 )
 def test_every_response_has_id_and_security_headers(client: TestClient, method: str, path: str, status: int) -> None:
+    """200, 404, 405, 500 and 503 all carry the ID and security headers. Input: for example GET /no-such-page."""
     response = client.request(method, path)
 
     assert response.status_code == status
@@ -99,6 +102,7 @@ def test_every_response_has_id_and_security_headers(client: TestClient, method: 
 
 
 def test_preflight_has_id_and_security_headers(client: TestClient) -> None:
+    """A CORS preflight carries the ID and security headers. Input: OPTIONS /healthz from http://localhost:8090."""
     response = preflight(client, ALLOWED_ORIGIN)
 
     assert "x-request-id" in response.headers
@@ -110,6 +114,7 @@ def test_preflight_has_id_and_security_headers(client: TestClient) -> None:
 
 
 def test_preflight_from_the_app_origin_is_allowed(client: TestClient) -> None:
+    """APP_ORIGIN gets Allow-Origin with credentials. Input: OPTIONS /healthz with Origin: http://localhost:8090."""
     response = preflight(client, ALLOWED_ORIGIN)
 
     assert response.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
@@ -117,6 +122,7 @@ def test_preflight_from_the_app_origin_is_allowed(client: TestClient) -> None:
 
 
 def test_preflight_from_another_origin_is_refused(client: TestClient) -> None:
+    """Any other origin gets 400 and no Allow-Origin. Input: OPTIONS /healthz with Origin: http://evil.example."""
     response = preflight(client, "http://evil.example")
 
     # Allow-Origin is the header that grants access; Starlette's fixed method and header lists grant nothing alone.
@@ -128,6 +134,7 @@ def test_preflight_from_another_origin_is_refused(client: TestClient) -> None:
 
 
 def test_info_request_line_has_sizes_but_no_body(client: TestClient, log_lines: LogLines) -> None:
+    """At INFO the request line has sizes but no content. Input: POST /test-echo {"message": "private chat text"}."""
     body = '{"message": "private chat text"}'
 
     client.post("/test-echo", content=body, headers={"Content-Type": "application/json"})
@@ -144,6 +151,7 @@ def test_info_request_line_has_sizes_but_no_body(client: TestClient, log_lines: 
 
 
 def test_health_checks_are_logged_at_info(client: TestClient, log_lines: LogLines) -> None:
+    """Health checks get an INFO request line like any route. Input: GET /healthz."""
     client.get("/healthz")
 
     [line] = request_lines(log_lines)
@@ -153,6 +161,7 @@ def test_health_checks_are_logged_at_info(client: TestClient, log_lines: LogLine
 
 
 def test_debug_detail_line_masks_secret_headers(client: TestClient, log_lines: LogLines) -> None:
+    """The DEBUG detail line masks secret headers and query values. Input: GET /healthz?token=abc, a Bearer header."""
     logging.getLogger().setLevel(logging.DEBUG)
 
     client.get(
@@ -170,6 +179,7 @@ def test_debug_detail_line_masks_secret_headers(client: TestClient, log_lines: L
 
 
 def test_debug_detail_line_cuts_large_bodies(client: TestClient, log_lines: LogLines) -> None:
+    """The DEBUG detail line keeps only the first 64 KB of a body. Input: POST /test-echo with 70 KB of "x"."""
     logging.getLogger().setLevel(logging.DEBUG)
 
     client.post("/test-echo", content="x" * (70 * 1024), headers={"Content-Type": "text/plain"})
@@ -190,6 +200,7 @@ def test_debug_detail_line_cuts_large_bodies(client: TestClient, log_lines: LogL
 def test_not_found_and_method_not_allowed_use_the_error_shape(
     client: TestClient, method: str, path: str, code: str
 ) -> None:
+    """404 and 405 use the error shape with the request ID. Input: GET /no-such-page, POST /healthz."""
     response = client.request(method, path)
 
     error = response.json()["error"]
@@ -198,12 +209,14 @@ def test_not_found_and_method_not_allowed_use_the_error_shape(
 
 
 def test_readiness_failure_carries_the_request_id(client: TestClient) -> None:
+    """The 503 body's request_id matches the X-Request-ID header. Input: GET /readyz with no database."""
     response = client.get("/readyz")
 
     assert response.json()["request_id"] == response.headers["x-request-id"]
 
 
 def test_unhandled_error_is_logged_and_answered_generically(client: TestClient, log_lines: LogLines) -> None:
+    """An exception gives a generic 500 and a masked ERROR line. Input: a route raising "boom password=hunter2"."""
     response = client.get("/test-boom")
 
     request_id = response.headers["x-request-id"]

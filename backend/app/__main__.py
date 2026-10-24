@@ -18,7 +18,29 @@ logger = logging.getLogger("app.startup")
 
 
 def run(settings: Settings) -> int:
-    """Start the backend and return the process exit code."""
+    """Start the backend and return the process exit code.
+
+    Workflow:
+        1. Set up JSON logging, then warn if LOG_LEVEL is DEBUG.
+        2. Wait up to DB_STARTUP_WAIT_SECONDS for the database. If it never answers, log
+           "database unreachable" with host and port (never the password) and return 1.
+        3. Apply migrations. If one fails, return 1 (run_migrations has logged "migration failed").
+        4. Serve the app with uvicorn on 0.0.0.0:8000 until stopped, then return 0.
+
+    Input: valid settings, for example Settings(postgres_host="db", postgres_port=5432, ...).
+    Output: 0 after a normal stop, 1 when startup fails.
+
+    Sample request (once serving; Compose maps port 8090 on the host to 8000 here):
+        GET /readyz HTTP/1.1
+        Host: localhost:8090
+
+    Sample response (200):
+        { "status": "ready", "checks": { "database": "ok" } }
+
+    Sample log line when the database never answers (exit code 1):
+        {"ts": "2026-10-24T09:00:00.000Z", "level": "ERROR", "logger": "app.startup",
+         "message": "database unreachable", "host": "db", "port": 5432, "waited_seconds": 30, ...}
+    """
     setup_logging(settings)
     log_startup_warnings(settings)
 
@@ -41,6 +63,15 @@ def run(settings: Settings) -> int:
 
 
 def main() -> None:
+    """Read settings from the environment and exit with run()'s code.
+
+    Workflow:
+        1. load_settings() reads the environment; on a bad value it prints, for example,
+           "  POSTGRES_PORT: must be between 1 and 65535" and exits with code 1.
+        2. run(settings) starts the backend; its return value becomes the exit code.
+
+    Sample: `python -m app` in the container. Sample result: the server listens on port 8000, or exit code 1.
+    """
     sys.exit(run(load_settings()))
 
 

@@ -56,11 +56,13 @@ def table_names(settings: Settings) -> set[str]:
 
 
 def test_first_migration_creates_the_tables(test_database: Settings) -> None:
+    """Revision 0001 creates users, threads and messages. Input: a freshly migrated test database."""
     assert {"users", "threads", "messages", "alembic_version"} <= table_names(test_database)
     assert query_one(test_database, "SELECT version_num FROM alembic_version") == "0001"
 
 
 def test_first_migration_inserts_the_development_user(test_database: Settings) -> None:
+    """Revision 0001 inserts exactly one user, "dev". Input: SELECT id, login_identifier, display_name FROM users."""
     engine = create_engine(test_database.sync_database_url, poolclass=NullPool)
     with engine.connect() as connection:
         rows = connection.execute(text("SELECT id, login_identifier, display_name FROM users")).all()
@@ -71,6 +73,7 @@ def test_first_migration_inserts_the_development_user(test_database: Settings) -
 
 
 def test_running_migrations_again_changes_nothing(test_database: Settings) -> None:
+    """A second run_migrations keeps revision 0001 and one user. Input: run_migrations on a migrated database."""
     run_migrations(test_database)
 
     assert query_one(test_database, "SELECT version_num FROM alembic_version") == "0001"
@@ -83,6 +86,7 @@ def skip_expression_indexes(obj: object, name: str | None, type_: str, reflected
 
 
 def test_models_match_the_migrated_database(test_database: Settings) -> None:
+    """The models and the migrated schema have no differences. Input: compare_metadata(Base.metadata) on the test DB."""
     engine = create_engine(test_database.sync_database_url, poolclass=NullPool)
     with engine.connect() as connection:
         options = {"compare_server_default": True, "include_object": skip_expression_indexes}
@@ -94,6 +98,7 @@ def test_models_match_the_migrated_database(test_database: Settings) -> None:
 
 
 def test_failing_revision_leaves_nothing_behind(test_settings: Settings, tmp_path: Path) -> None:
+    """A revision that fails half way is rolled back fully. Input: revision 9999 that creates a table, then 1/0."""
     scripts = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
     (scripts / "versions" / "9999_fail.py").write_text(textwrap.dedent(FAILING_REVISION), encoding="utf-8")

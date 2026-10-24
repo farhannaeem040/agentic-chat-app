@@ -17,6 +17,7 @@ def find_env_example() -> Path:
 
 
 def test_every_setting_is_listed_with_a_comment() -> None:
+    """Each Settings field is a key in .env.example with a # comment above. Input: for example LOG_LEVEL=INFO."""
     lines = find_env_example().read_text(encoding="utf-8").splitlines()
     key_lines = {line.split("=", 1)[0]: index for index, line in enumerate(lines) if "=" in line and line[0] != "#"}
 

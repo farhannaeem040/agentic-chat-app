@@ -19,6 +19,7 @@ def client() -> Iterator[TestClient]:
 
 @pytest.mark.parametrize("path", ["/healthz", "/api/v1/healthz"])
 def test_liveness_answers_without_database(client: TestClient, path: str) -> None:
+    """Liveness answers 200 even with no database. Input: GET /healthz with the database at 127.0.0.1:1."""
     response = client.get(path)
 
     assert response.status_code == 200
@@ -27,6 +28,7 @@ def test_liveness_answers_without_database(client: TestClient, path: str) -> Non
 
 @pytest.mark.parametrize("path", ["/readyz", "/api/v1/readyz"])
 def test_readiness_reports_not_ready_quickly(client: TestClient, path: str) -> None:
+    """Readiness answers 503 "not_ready" within 3 seconds. Input: GET /readyz with the database at 127.0.0.1:1."""
     started = time.monotonic()
     response = client.get(path)
     elapsed = time.monotonic() - started

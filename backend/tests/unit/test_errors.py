@@ -39,6 +39,7 @@ def client() -> Iterator[TestClient]:
 
 
 def test_validation_error_lists_fields_without_values(client: TestClient) -> None:
+    """A 422 lists the missing field and never echoes input. Input: POST {"password": "hunter2"} without a title."""
     response = client.post("/test-validate", json={"password": "hunter2"})
 
     assert response.status_code == 422
@@ -51,6 +52,7 @@ def test_validation_error_lists_fields_without_values(client: TestClient) -> Non
 
 
 def test_http_exception_with_text_detail(client: TestClient) -> None:
+    """A plain-text detail becomes the message, with code http_400. Input: HTTPException(400, detail="Bad thing")."""
     response = client.get("/test-bad-request")
 
     assert response.status_code == 400
@@ -59,6 +61,7 @@ def test_http_exception_with_text_detail(client: TestClient) -> None:
 
 
 def test_http_exception_with_structured_detail_gets_a_generic_message(client: TestClient) -> None:
+    """A non-text detail is hidden behind a generic message. Input: HTTPException(409, detail={"internal": "..."})."""
     response = client.get("/test-conflict")
 
     assert response.status_code == 409

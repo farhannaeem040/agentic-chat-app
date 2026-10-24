@@ -21,6 +21,7 @@ def file_handlers() -> list[RotatingFileHandler]:
 
 
 def test_development_writes_a_rotating_file(tmp_path: Path) -> None:
+    """Development logs to backend.log, rotated at 10 MB, 5 backups. Input: setup_logging with APP_ENV=development."""
     setup_logging(make_settings(app_env="development"), log_dir=tmp_path)
 
     [handler] = file_handlers()
@@ -30,6 +31,7 @@ def test_development_writes_a_rotating_file(tmp_path: Path) -> None:
 
 
 def test_old_log_files_are_deleted_at_setup(tmp_path: Path) -> None:
+    """Files older than the retention are deleted at setup. Input: a 15-day-old backend.log.5 with retention 14 days."""
     old_file = tmp_path / "backend.log.5"
     new_file = tmp_path / "backend.log.1"
     old_file.write_text("old")
@@ -44,6 +46,7 @@ def test_old_log_files_are_deleted_at_setup(tmp_path: Path) -> None:
 
 
 def test_production_writes_no_file(tmp_path: Path) -> None:
+    """Production logs to stdout only and creates no file. Input: setup_logging with APP_ENV=production."""
     setup_logging(make_settings(app_env="production"), log_dir=tmp_path)
 
     assert file_handlers() == []
@@ -51,6 +54,7 @@ def test_production_writes_no_file(tmp_path: Path) -> None:
 
 
 def test_debug_startup_warning(log_lines: LogLines) -> None:
+    """DEBUG logging logs exactly one startup warning. Input: LOG_LEVEL=DEBUG, APP_ENV=development."""
     log_startup_warnings(make_settings(app_env="development", log_level="DEBUG"))
 
     warnings = [line for line in log_lines() if line["level"] == "WARNING"]
@@ -60,6 +64,7 @@ def test_debug_startup_warning(log_lines: LogLines) -> None:
 
 
 def test_no_warning_at_info(log_lines: LogLines) -> None:
+    """INFO logging logs no startup warning. Input: LOG_LEVEL=INFO, APP_ENV=development."""
     log_startup_warnings(make_settings(app_env="development", log_level="INFO"))
 
     assert [line for line in log_lines() if line["level"] == "WARNING"] == []
