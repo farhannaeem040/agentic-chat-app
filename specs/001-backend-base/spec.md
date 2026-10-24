@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-23
 
-**Status**: Draft
+**Status**: Approved (2026-10-24)
 
 **Milestones**: BE-01, BE-02, BE-03 ([roadmap](../../docs/roadmap.md))
 
@@ -129,7 +129,7 @@ The developer runs the backend tests with one command. The tests need no interne
 - A request to an unknown route: the response is a not-found error whose body contains the request ID, with the same security headers as any other response.
 - A secret appears inside a nested field or a query string at DEBUG level: it is still masked.
 - `LOG_LEVEL` is given in lower case (`debug`): it is accepted.
-- A cross-origin request from an origin other than the configured one: the browser gets no permission headers for it.
+- A cross-origin request from an origin other than the configured one: the browser gets no `Access-Control-Allow-Origin` header for it, so it is blocked.
 
 ## Requirements *(mandatory)*
 
@@ -147,7 +147,7 @@ The developer runs the backend tests with one command. The tests need no interne
 - **FR-005**: Both checks MUST also answer under the `/api/v1` prefix. (NFR-REL-005, architecture.md section 6)
 - **FR-006**: Every response MUST carry these security headers: Content-Security-Policy (including `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff` and a Referrer-Policy. (NFR-SEC-014)
 - **FR-007**: Cross-origin requests MUST be allowed only from the single configured application origin, with credentials. (NFR-SEC-005)
-- **FR-008**: The backend code MUST keep API, domain and persistence code in separate areas, so later features can add to each without mixing them. (NFR-MNT-002)
+- **FR-008**: The backend code MUST keep API, services (business rules) and data access code in separate areas, so later features can add to each without mixing them. (NFR-MNT-002)
 
 **Logging and request IDs (BE-02)**
 
@@ -156,7 +156,7 @@ The developer runs the backend tests with one command. The tests need no interne
 - **FR-011**: The log level MUST be set by `LOG_LEVEL` (default `INFO`; allowed `DEBUG`, `INFO`, `WARNING`, `ERROR`, case-insensitive). (NFR-OBS-002)
 - **FR-012**: The backend MUST accept a valid incoming `X-Request-ID`, generate one when it is absent or invalid, return it on every response, include it in every log line written while handling the request, and include it in every error response body. (NFR-OBS-004)
 - **FR-013**: The backend MUST log every request with method, route, status and duration, at INFO, including `/healthz` and `/readyz` requests. (NFR-OBS-003 a)
-- **FR-014**: At `INFO` and above, logs MUST NOT contain request or response bodies or any message text, and MUST record lengths instead. At `DEBUG` they MUST also record full request and response detail. (NFR-OBS-005, NFR-PRV-002)
+- **FR-014**: At `INFO` and above, logs MUST NOT contain request or response bodies or any message text, and MUST record lengths instead. At `DEBUG` they MUST also record full request and response detail; bodies over 64 KB are truncated. (NFR-OBS-005, NFR-PRV-002)
 - **FR-015**: When `LOG_LEVEL` is `DEBUG` and `APP_ENV` is `development`, the backend MUST log a warning at startup that content logging is on and is for development only. When `LOG_LEVEL` is `DEBUG` and `APP_ENV` is `production`, the backend MUST stop at startup with a message that DEBUG is not allowed in production. (NFR-OBS-005, Principle III)
 - **FR-016**: At every level, a masking step MUST replace passwords, tokens, cookies, invite links, API keys and the `Authorization`, `Cookie` and `Set-Cookie` header values with a fixed mask before a log line is written, including inside nested fields and query strings. (NFR-OBS-005, NFR-PRV-002)
 - **FR-017**: An unhandled error MUST be logged at `ERROR` with its stack trace and request ID. The response MUST show only a generic message and the request ID. (NFR-OBS-007)
@@ -182,7 +182,7 @@ The developer runs the backend tests with one command. The tests need no interne
 
 Columns follow [architecture.md section 5](../../docs/architecture.md). Later features add columns through new migrations.
 
-- **User** (minimal): an account that owns threads. Attributes in this feature: identifier, login identifier (unique regardless of letter case), display name, created time. Has many threads. Exactly one row exists after this feature: the built-in development user. Passwords, role, status, email and daily budget arrive in MS2 (BE-10).
+- **User** (minimal): an account that owns threads. Attributes in this feature: identifier, login identifier (unique regardless of letter case), display name, created time. Has many threads. Exactly one row exists after this feature: the built-in development user. Passwords, role, status, email, daily budget, invite tokens and sessions arrive in MS2 (BE-10), through a new migration that extends this table rather than replacing it.
 - **Thread**: one conversation. Attributes: identifier, owner (required, an existing user), title, title source (generated or user), created time, last activity time. Has many messages.
 - **Message**: one chat message in a thread. Attributes: identifier, thread, role (user or assistant), text, status (`streaming`, `complete`, `stopped`, `error`, see FR-CHT-011), client message ID (unique within its thread, see FR-CHT-010), thinking text, prompt version, model, created time.
 
@@ -201,7 +201,8 @@ Columns follow [architecture.md section 5](../../docs/architecture.md). Later fe
 
 ## Assumptions
 
-- The backend container in this feature serves the API only. Serving the Angular build from the same container, non-root image hardening and the first-admin command are delivered by X-01 and later milestones (NFR-DEP-003, 009, 012).
+- The backend container in this feature serves the API only. Serving the Angular build from the same container and the first-admin command are delivered by X-01 and later milestones (NFR-DEP-003, 012). Running the container as a non-root user and container log rotation (NFR-DEP-009, 012) formally belong to X-01 but are included here early, because each is a few lines in the Dockerfile and Compose file.
+- Free-text invite URLs (for example an invite link inside a log message) are masked once their format exists. BE-13, which creates invite links, adds that masking rule and its test. Until then, keys named `invite` and `token` query values are already masked (FR-016).
 - `.env.example` sets `APP_ENV=development` and `LOG_LEVEL=INFO` for local use, so a copied `.env` works with no edits. The built-in default of `production` applies only when the key is absent, so a deployment that forgets the key gets the safer behaviour.
 - `.env.example` contains a working database password so a copied `.env` starts with no edits. The backend does not check whether it was changed, because the database is reachable only on the private Compose network (FR-021). A check is revisited when a production deployment is planned (architecture.md section 11).
 - The test database lives on the local Compose database server, so database tests are still offline and free.
@@ -210,7 +211,6 @@ Columns follow [architecture.md section 5](../../docs/architecture.md). Later fe
 - Health-check request lines add volume (Compose checks readiness every few seconds). This is accepted; the log rotation limits in FR-010 and NFR-DEP-012 bound the disk use.
 - Valid incoming request IDs are at most 128 characters of letters, digits, `-`, `_` and `.`.
 - The security headers use a strict default policy suited to an API; X-01 will adjust Content-Security-Policy when the backend also serves the Angular build.
-- The `users` table here holds only identifier, login identifier, display name and created time. Passwords, roles, status, email, budgets, invite tokens and sessions are added by MS2 (BE-10) with a new migration that extends this table, not a new one.
 - The built-in development user has a fixed, documented identifier and login identifier (for example `dev`), so later features and tests can refer to it. It cannot log in, because login does not exist yet.
 - BE-06 saves every new thread with the development user as its owner. BE-12 replaces it with the logged-in user.
 - What happens to a user's threads when the user is deleted is decided in MS2, when deleting users becomes possible (NFR-PRV-003). Nothing in this feature deletes users.
