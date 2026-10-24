@@ -7,14 +7,28 @@ compaction of long chats, and admin-managed users.
 
 ## Status
 
-Planning and documentation are complete. Implementation has not started. See [docs/status.md](docs/status.md).
+The backend base (feature 001) is built: configuration, health checks, JSON logs with request IDs and masking, PostgreSQL
+with migrations. No chat yet. See [docs/status.md](docs/status.md).
 
-## Run (once the first feature is built)
+## Run
+
+Needs Docker Desktop. A copied `.env` works with no edits for local use.
 
 ```
-cp .env.example .env        # fill in POSTGRES_PASSWORD and JWT_SECRET
-docker compose up --build   # open http://localhost:8080
+cp .env.example .env              # PowerShell: Copy-Item .env.example .env
+docker compose up --build         # db starts first, then app; API on http://localhost:8090
+curl http://localhost:8090/readyz # {"status":"ready","checks":{"database":"ok"}}
 ```
+
+| Task | Command |
+|------|---------|
+| Run the tests (offline, free, separate test database) | `docker compose run --rm app pytest` |
+| Lint, format check and types | `docker compose run --rm app sh -c "ruff check . && ruff format --check . && mypy"` |
+| New migration after changing `backend/app/db/models.py` | `docker compose run --rm -v ./backend:/app app alembic revision --autogenerate --rev-id NNNN -m "short name"`, then review the file |
+| Look at the database | `docker compose exec db psql -U chatapp -d chatapp` |
+
+Rebuild the image (`docker compose build app`) after changing backend code, dependencies or the Dockerfile; tests run
+against the built image. More checks per user story: [specs/001-backend-base/quickstart.md](specs/001-backend-base/quickstart.md).
 
 Choose the model with `LLM_PROVIDER` in `.env`: `ollama` (free, runs on your laptop through [Ollama](https://ollama.com)), `openai` or `anthropic` (Claude), each needing its API key, or `fake` (scripted, no model). Other providers are added in configuration.
 

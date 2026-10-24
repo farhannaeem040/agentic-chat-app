@@ -26,12 +26,12 @@ Goal: a person types a message and watches a streamed answer, can stop it, and p
 
 | ID | Milestone | Check (done when) | Requirements | Depends on | Status |
 |----|-----------|-------------------|--------------|------------|--------|
-| BE-01 | Backend base: FastAPI project, config from environment, health endpoints, test runner | `pytest` passes and `GET /healthz` returns OK locally | NFR-DEP-008, NFR-REL-005, NFR-MNT-002; NFR-SEC-005, 012, 014 | none | not started |
-| BE-02 | Logging and request IDs: JSON logs, `X-Request-ID`, level from `LOG_LEVEL`, masking | A response carries `X-Request-ID` and the same ID is in the log line. At DEBUG the log shows the request body, at INFO it does not, and a password is masked in both | NFR-OBS-001 to 007, NFR-OBS-010; NFR-PRV-002 | BE-01 | not started |
-| BE-03 | Database and Compose: PostgreSQL container, migrations, first tables (threads, messages) | `docker compose up` starts the database and the backend, the migration creates both tables, and `/readyz` fails when the database is stopped | NFR-DEP-001, 005, 006, 007, NFR-REL-002, 006 | BE-01 | not started |
+| BE-01 | Backend base: FastAPI project, config from environment, health endpoints, test runner | `pytest` passes and `GET /healthz` returns OK locally | NFR-DEP-008, NFR-REL-005, NFR-MNT-002; NFR-SEC-005, 012, 014 | none | done |
+| BE-02 | Logging and request IDs: JSON logs, `X-Request-ID`, level from `LOG_LEVEL`, masking | A response carries `X-Request-ID` and the same ID is in the log line. At DEBUG the log shows the request body, at INFO it does not, and a password is masked in both | NFR-OBS-001 to 007, NFR-OBS-010; NFR-PRV-002 | BE-01 | done |
+| BE-03 | Database and Compose: PostgreSQL container, Alembic migrations, first tables (users with one development user, threads, messages) | `docker compose up` starts the database and the backend, the migration creates the three tables and the development user, and `/readyz` fails when the database is stopped | NFR-DEP-001, 005, 006, 007, NFR-REL-002, 006 | BE-01 | done |
 | BE-04 | Model provider by configuration: `models.yaml`, provider chosen by `LLM_PROVIDER`, `fake` provider | A test streams scripted chunks with `fake`. Changing `LLM_PROVIDER` to `ollama` builds that model with no code change | FR-AGT-006, 007, 009; NFR-PRV-005 | BE-01 | not started |
 | BE-05 | Stream endpoint: `POST /chat/stream` returns events | `curl` shows `run_started`, `text_delta` events and `done`. A message over 8,000 characters is rejected. A model error arrives as an `error` event with a category | FR-CHT-001, 002, 003, 013, NFR-DEP-004, NFR-TST-002; NFR-SEC-011; NFR-PRF-001, 002; NFR-REL-004 | BE-02, BE-04 | not started |
-| BE-06 | Save messages: thread created on first message, built-in development user, incremental saving, no duplicates | After a stream, the thread and both messages exist. Sending the same client message ID twice creates one message. The assistant message goes from `streaming` to `complete` | FR-CHT-010, 011 | BE-03, BE-05 | not started |
+| BE-06 | Save messages: thread created on first message, the development user from BE-03 as owner, incremental saving, no duplicates | After a stream, the thread and both messages exist. Sending the same client message ID twice creates one message. The assistant message goes from `streaming` to `complete` | FR-CHT-010, 011 | BE-03, BE-05 | not started |
 | BE-07 | Stop and run rules: stop endpoint, one active run per thread, dropped connection | Stop ends the stream and keeps the partial text as `stopped`. A second send during a run is rejected. Closing the connection mid-run saves the partial text as `error` | FR-CHT-004, 009, 014; NFR-REL-001 | BE-06 | not started |
 | BE-08 | Client log endpoint: `POST /client-logs` | A valid batch appears in the logs tagged `source=frontend`. An oversized or too frequent request is rejected | NFR-OBS-015 (server side), 016, 017 | BE-02 | not started |
 | BE-09 | Real model check: one answer through each provider you have | An answer streams through `ollama`, and through `openai` or `anthropic` if you have a key. Notes recorded on whether reasoning is returned (ASM-001) | FR-AGT-007, ASM-001 | BE-07 | not started |
@@ -51,7 +51,7 @@ Goal: a person types a message and watches a streamed answer, can stop it, and p
 
 | ID | Milestone | Check (done when) | Requirements | Depends on | Status |
 |----|-----------|-------------------|--------------|------------|--------|
-| X-01 | One-command run: the app container serves the Angular build and the API | `docker compose up --build` and `http://localhost:8080` shows the chat, and a message streams. Only the app port is published | NFR-DEP-001, 002, 003, 009, 012, NFR-TST-004; NFR-DEP-010, 011 | BE-03, FE-02 | not started |
+| X-01 | One-command run: the app container serves the Angular build and the API | `docker compose up --build` and `http://localhost:8090` shows the chat, and a message streams. Only the app port is published | NFR-DEP-001, 002, 003, 009, 012, NFR-TST-004; NFR-DEP-010, 011 | BE-03, FE-02 | not started |
 | X-02 | End-to-end smoke test with the `fake` provider | One automated test sends a message, sees the stream, and stops one. The test suite runs offline and free | NFR-TST-001, 003; NFR-SEC-015 | all above | not started |
 
 ### Spec Kit features for this phase
@@ -66,7 +66,7 @@ Goal: a person types a message and watches a streamed answer, can stop it, and p
 | 006-one-command-run | X-01, X-02, BE-09 | Joins everything and proves it works |
 
 ### Phase exit criteria
-- [ ] `docker compose up --build` starts the database and app, and the page loads at `http://localhost:8080`
+- [ ] `docker compose up --build` starts the database and app, and the page loads at `http://localhost:8090`
 - [ ] A message produces a streamed answer, and Stop keeps the partial text
 - [ ] A second send to a running thread is rejected, and a retried send creates no duplicate
 - [ ] Backend and frontend logs for one run share a request ID and contain no message text at INFO level
