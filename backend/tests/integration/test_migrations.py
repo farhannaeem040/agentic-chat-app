@@ -1,0 +1,112 @@
+"""The first migration and its repeatability (FR-023, FR-024, FR-026). Rules: data-model.md."""
+
+import shutil
+import textwrap
+import uuid
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.pool import NullPool
+
+from app.core.config import Settings
+from app.db.migrate import alembic_config, run_migrations
+from app.db.models import DEV_USER_ID, Base
+from tests.integration.conftest import drop_database, recreate_database
+
+MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
+EXPRESSION_INDEX = "ux_users_login_identifier_lower"
+
+FAILING_REVISION = """
+    import sqlalchemy as sa
+    from alembic import op
+
+    revision = "9999"
+    down_revision = "0001"
+    branch_labels = None
+    depends_on = None
+
+
+    def upgrade() -> None:
+        op.create_table("should_not_exist", sa.Column("id", sa.Integer, primary_key=True))
+        op.execute("SELECT 1/0")
+
+
+    def downgrade() -> None:
+        pass
+"""
+
+
+def query_one(settings: Settings, sql: str) -> object:
+    engine = create_engine(settings.sync_database_url, poolclass=NullPool)
+    with engine.connect() as connection:
+        value = connection.execute(text(sql)).scalar_one()
+    engine.dispose()
+    return value
+
+
+def table_names(settings: Settings) -> set[str]:
+    engine = create_engine(settings.sync_database_url, poolclass=NullPool)
+    names = set(inspect(engine).get_table_names())
+    engine.dispose()
+    return names
+
+
+def test_first_migration_creates_the_tables(test_database: Settings) -> None:
+    assert {"users", "threads", "messages", "alembic_version"} <= table_names(test_database)
+    assert query_one(test_database, "SELECT version_num FROM alembic_version") == "0001"
+
+
+def test_first_migration_inserts_the_development_user(test_database: Settings) -> None:
+    engine = create_engine(test_database.sync_database_url, poolclass=NullPool)
+    with engine.connect() as connection:
+        rows = connection.execute(text("SELECT id, login_identifier, display_name FROM users")).all()
+    engine.dispose()
+
+    assert rows == [(uuid.UUID("00000000-0000-0000-0000-000000000001"), "dev", "Development User")]
+    assert rows[0][0] == DEV_USER_ID
+
+
+def test_running_migrations_again_changes_nothing(test_database: Settings) -> None:
+    run_migrations(test_database)
+
+    assert query_one(test_database, "SELECT version_num FROM alembic_version") == "0001"
+    assert query_one(test_database, "SELECT count(*) FROM users") == 1
+
+
+def skip_expression_indexes(obj: object, name: str | None, type_: str, reflected: bool, compare_to: object) -> bool:
+    # Alembic cannot compare expression-based indexes reliably; the DEV/dev test in test_schema_rules proves it.
+    return not (type_ == "index" and name == EXPRESSION_INDEX)
+
+
+def test_models_match_the_migrated_database(test_database: Settings) -> None:
+    engine = create_engine(test_database.sync_database_url, poolclass=NullPool)
+    with engine.connect() as connection:
+        options = {"compare_server_default": True, "include_object": skip_expression_indexes}
+        context = MigrationContext.configure(connection, opts=options)
+        differences = compare_metadata(context, Base.metadata)
+    engine.dispose()
+
+    assert differences == []
+
+
+def test_failing_revision_leaves_nothing_behind(test_settings: Settings, tmp_path: Path) -> None:
+    scripts = tmp_path / "migrations"
+    shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    (scripts / "versions" / "9999_fail.py").write_text(textwrap.dedent(FAILING_REVISION), encoding="utf-8")
+    scratch_name = f"{test_settings.postgres_db}_scratch"
+    scratch = recreate_database(test_settings, scratch_name)
+    try:
+        config = alembic_config(scratch)
+        config.set_main_option("script_location", str(scripts))
+
+        with pytest.raises(Exception, match="division by zero"):
+            command.upgrade(config, "head")
+
+        assert "should_not_exist" not in table_names(scratch)
+        assert query_one(scratch, "SELECT version_num FROM alembic_version") == "0001"
+    finally:
+        drop_database(test_settings, scratch_name)
