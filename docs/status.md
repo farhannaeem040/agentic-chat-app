@@ -2,12 +2,12 @@
 
 Rewritten at the end of every session. Keep it under one page. Do not copy task or milestone progress here, link to it.
 
-**Last updated:** 2026-10-21
+**Last updated:** 2026-10-23
 
 ## Where we are
 - Setup is finished: documents written, Spec Kit installed, constitution v1.0.0 generated and reviewed.
 - Current phase: MS1, no milestone started. First are BE-01 and FE-01 ([roadmap](roadmap.md)).
-- Active feature spec: none yet. First are `001-backend-base` and `002-frontend-base`, which can run in parallel.
+- Active feature spec: [`001-backend-base`](../specs/001-backend-base/spec.md) (BE-01 to BE-03), spec written and clarified, awaiting the owner's review. `002-frontend-base` can run in parallel.
 
 ## Done so far
 - GitHub repo `farhannaeem040/agentic-chat-app` (private). Local folder `D:\agentic-chat-app` has `origin` set.
@@ -16,16 +16,15 @@ Rewritten at the end of every session. Keep it under one page. Do not copy task 
 - Roadmap re-cut into very small milestones with separate backend (BE), frontend (FE) and cross (X) tracks.
 
 ## In progress
-- Nothing. Nothing is committed yet.
+- `001-backend-base` spec. The documents are committed; the latest edits (SRS fixes, merged business rules, constitution wording) are not yet.
 
 ## Next step
-1. Housekeeping: delete the Sync Impact Report comment at the top of `.specify/memory/constitution.md`; run `Remove-Item -Recurse -Force docs\skill-drafts`.
-2. Commit and push: "docs: project docs, Spec Kit setup, constitution v1.0.0 and small milestones".
-3. Answer the open questions below.
-4. Run `/speckit-specify` for `001-backend-base` (BE-01 to BE-03), then clarify, plan, tasks, analyze, implement.
+1. Housekeeping: delete the Sync Impact Report comment at the top of `.specify/memory/constitution.md`, then commit and push the document changes.
+2. Answer the open questions below.
+3. Review the `001-backend-base` spec, then `/speckit-plan`, tasks, analyze, implement.
 
 ## Blockers and open questions
-- Is a built-in development user OK for the first phase, with login arriving in MS2 (or swap the order)?
+- Decided 2026-10-23: a minimal `users` table with one built-in development user is created in 001 (FR-026). BE-06 uses it as the thread owner, BE-10 extends the table and BE-12 replaces the development user.
 - Which model or provider first (suggested: Ollama)? Needs laptop RAM and GPU to suggest a model.
 - Meaning of "ID": login identifier with optional email?
 - Default usage limits (can wait until MS3).
