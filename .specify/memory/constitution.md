@@ -1,14 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: template (unversioned) → 1.0.0 (first ratification)
-- Principles: template placeholders 1–5 replaced by nine project principles (I–IX)
-- Added sections: Technology
-- Removed sections: template SECTION_3 (workflow rules already live in principles I and VIII)
-- Templates: plan-template.md "Constitution Check" and "Complexity Tracking" already fit
-  principles I–IX; no template change needed
-- Deferred TODOs: none
--->
-
 # Agentic Chat Assistant Constitution
 
 ## Core Principles
@@ -18,7 +7,7 @@ No code is written without an approved spec, plan and tasks for the feature. Eve
 MUST cite the requirement IDs it delivers (FR-, NFR-, BR-). Requirements MUST NOT be invented. If
 code and a spec disagree, work stops and the owner is asked.
 *Rationale:* the documents are the source of truth, and traceability shows that each requirement is
-built and tested. (D-011, NFR-MNT-001)
+built and tested. (NFR-MNT-001)
 
 ### II. Configurable, Cheap Model Use
 The model provider and model MUST be chosen by configuration (`LLM_PROVIDER`: `openai`,
@@ -29,7 +18,7 @@ hosted model, with strict output limits, temperature 0 and structured output, an
 structure, not exact wording. Logic that needs no model (budgets, limits, access control, compaction
 rules) MUST be tested without one.
 *Rationale:* any model can be swapped in without code changes, and tests stay free and repeatable.
-(FR-AGT-007, FR-AGT-009, NFR-TST-001, D-016, D-017)
+(FR-AGT-007, FR-AGT-009, NFR-TST-001)
 
 ### III. Logging by Level
 At INFO and above, logs MUST NOT contain message text, prompts, model output or thread titles.
@@ -37,7 +26,7 @@ At INFO and above, logs MUST NOT contain message text, prompts, model output or 
 startup warning. At every level, passwords, tokens, cookies, invite links and API keys MUST be
 masked.
 *Rationale:* normal logs stay private, debugging still gets full detail, and credentials never
-leak. (NFR-OBS-002, NFR-OBS-005, D-014)
+leak. (NFR-OBS-002, NFR-OBS-005)
 
 ### IV. User Isolation and Role Checks
 Every data query MUST be scoped to the logged-in user, and another user's resource MUST return
@@ -55,19 +44,18 @@ MUST list every key. Images MUST build without secrets, and API keys MUST never 
 Conversation state MUST live in our own PostgreSQL tables. The agent graph is rebuilt from them on
 every turn, and no LangGraph checkpointer is used. Documents state each fact once and link to it.
 *Rationale:* one copy of the state keeps the UI, the model, compaction and deletion consistent.
-(BR-006, D-002)
+(BR-006)
 
 ### VII. Simple Front End
 The front end uses Angular standalone components with signals and plain CSS tokens from
 `docs/ui/design-system.md`. No UI framework is allowed; `@angular/cdk` MAY be used for behavior.
 Components MUST hold presentation only and call services for everything else.
 *Rationale:* the design stays easy to restyle, and logic stays testable outside components.
-(NFR-MNT-003, D-003)
+(NFR-MNT-003)
 
 ### VIII. Small, Reviewable Changes
 Work covers one feature at a time, split into small tasks. Each change ships with its tests.
-`docs/status.md` MUST be updated before a session ends, and decisions MUST be logged in
-`docs/decisions.md`.
+`docs/status.md` MUST be updated before a session ends.
 *Rationale:* the owner reviews everything, and small steps keep the review effective.
 (NFR-MNT-001, NFR-MNT-005)
 
@@ -79,23 +67,22 @@ Pydantic models, `match`, f-strings, async/await, Angular signals and built-in c
 use clever one-liners, metaprogramming or deep nesting. Write small functions with clear names, early
 returns and full type hints (Python) or strict types (TypeScript). A plan that adds structure MUST
 justify it.
-*Rationale:* the owner reads and maintains everything the agent writes. (NFR-MNT-006, NFR-MNT-007,
-D-012)
+*Rationale:* the owner reads and maintains everything the agent writes. (NFR-MNT-006, NFR-MNT-007)
 
 ## Technology
 
 - Front end: Angular single-page app (CON-001).
 - Back end: Python 3.12, FastAPI with LangGraph (CON-002).
-- Database: PostgreSQL for all application data (CON-003, D-001).
+- Database: PostgreSQL for all application data (CON-003).
 - Model: provider chosen by configuration through LangChain: `openai`, `anthropic`, `ollama` or
-  `fake` (CON-004, D-017).
+  `fake` (CON-004).
 - Deployment: Docker Compose with two containers, `db` and `app`. The app serves the Angular build
-  and the API from one origin. No nginx in v1 (NFR-DEP-001, D-009).
+  and the API from one origin. No nginx in v1 (NFR-DEP-001).
 
 ## Governance
 
 - This constitution overrides every other practice document, including `CLAUDE.md`.
-- It changes only through an explicit decision recorded in `docs/decisions.md`. The decision names
+- It changes only by an explicit amendment approved by the owner. The amendment names
   the principles affected and the new version.
 - Versioning is semantic. MAJOR: a principle is removed or redefined. MINOR: a principle or section
   is added or materially expanded. PATCH: wording or clarification only.

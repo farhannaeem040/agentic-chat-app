@@ -34,7 +34,7 @@ Key properties:
 - **One origin.** The application container serves the built Angular files and the API, so cookies are first-party and no CORS setup is needed.
 - **Database as the source of truth** (BR-006). The agent graph is rebuilt from the database on every turn. The server keeps no conversation state in memory.
 - **Provider chosen by configuration.** `LLM_PROVIDER` selects `openai`, `anthropic`, `ollama` or `fake` (FR-AGT-007, FR-AGT-009). The backend uses LangChain chat models, which give every provider the same streaming, tool-calling and structured-output interface, so we write no client code of our own. `fake` is LangChain's scripted fake chat model, used for tests and offline work. Adding another provider means installing its LangChain package and adding an entry to `models.yaml`. See section 2.1.
-- **No reverse proxy in v1.** nginx can be added in front of the application later without changing application code (see decisions).
+- **No reverse proxy in v1.** nginx can be added in front of the application later without changing application code.
 
 ## 2. Components
 
@@ -145,7 +145,7 @@ Base path `/api/v1`. All routes need a session except login, accept-invite and h
 
 Backend: JSON lines on stdout (and a rotating file in development) with timestamp, level, logger, message, environment,
 version, request ID, user ID, thread ID and run ID. Categories: requests, authentication, admin actions, agent runs and
-tool calls, compaction. Security events use a separate `security` logger. Message text, prompts, model output and thread titles are not logged at INFO and above. Setting `LOG_LEVEL=DEBUG` also logs them, plus tool inputs and results and full request and response detail, for development only, with a startup warning. Passwords, tokens, cookies, invite links and API keys are masked at every level (NFR-OBS-005).
+tool calls, compaction. Security events use a separate `security` logger. Message text, prompts, model output and thread titles are not logged at INFO and above. Setting `LOG_LEVEL=DEBUG` also logs them, plus tool inputs and results and full request and response detail, for development only, with a startup warning. `APP_ENV` (`development` or `production`, default `production`) guards this: in production a DEBUG level stops startup. Passwords, tokens, cookies, invite links and API keys are masked at every level (NFR-OBS-005).
 
 Frontend: one `LoggerService` (no direct `console.*`), global error capture, an HTTP interceptor that stamps `X-Request-ID` and
 logs failures and slow calls, and stream lifecycle logging. Warnings and errors are batched to `POST /client-logs`, which

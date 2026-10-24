@@ -10,21 +10,20 @@ Two modes. If the user says "start", "continue" or opens a new session, run **st
 
 ## Start mode
 1. Read `docs/status.md`.
-2. Read the current milestone entry in `docs/roadmap.md` (only that one).
+2. Read the current phase in `docs/roadmap.md` (only that one) and find the next small milestone (BE-xx, FE-xx or X-xx) that is not done.
 3. Read the active feature folder named in the status: `spec.md`, `plan.md`, `tasks.md`.
-4. Read `.specify/memory/constitution.md` if it exists.
-5. Read `docs/requirements.md`, `docs/architecture.md`, `docs/business-rules.md` or `docs/decisions.md` only when the next task touches them.
-6. Report in at most five lines: current milestone, active feature, last thing done, the next step, any blockers. Then wait for instructions.
+4. Read `docs/srs.md` or `docs/architecture.md` only when the next task touches them.
+5. Read `.specify/memory/constitution.md` last, if it exists. Its rules always apply and override everything read before.
+6. Report in at most five lines: current small milestone, active feature, last thing done, the next step, any blockers. Then wait for instructions.
 
 ## Wrap-up mode
-1. Rewrite `docs/status.md` (under one page): date, milestone and feature, what was done, what is half-done or uncommitted, the next concrete step, blockers.
+1. Rewrite `docs/status.md` (under one page): date, small milestone(s) and feature, what was done, what is half-done or uncommitted, the next concrete step, blockers.
    Link to progress, do not copy it.
 2. Tick finished tasks in the active `tasks.md`. This file is the only place task completion is recorded.
-3. In `docs/roadmap.md`, tick exit criteria that are now verified, and update the milestone status only if it changed.
-4. Append any decision made this session to `docs/decisions.md` with the next free ID, the reason and alternatives.
-5. If the work changed what the system should do, say which requirement in `docs/requirements.md` needs updating. Do not edit requirements without the owner's approval.
-6. Show the owner a short summary of what was changed. Do not commit unless asked.
+3. In `docs/roadmap.md`, tick exit criteria that are now verified, and update the status of each small milestone only if it changed.
+4. If the work changed what the system should do, say which requirement in `docs/srs.md` needs updating. Do not edit requirements without the owner's approval.
+5. Show the owner a short summary of what was changed. Do not commit unless asked.
 
 ## Rules
 - Do not invent requirements. If a spec and the code disagree, stop and ask.
-- Keep one source for each fact: tasks in `tasks.md`, milestone status in `roadmap.md`, requirements in `requirements.md`.
+- Keep one source for each fact: tasks in `tasks.md`, small-milestone status in `roadmap.md`, requirements and business rules in `srs.md`.
