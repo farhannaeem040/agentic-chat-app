@@ -278,3 +278,12 @@ Commit after each task or small group, with the task IDs in the message.
 - Story labels map tasks to spec.md user stories for traceability.
 - Stop at any checkpoint to check that story on its own.
 - If code and a spec disagree, stop and ask the owner (constitution Principle I).
+
+---
+
+## Phase 9: Convergence
+
+- [X] T059 Owner decision 2026-10-25: keep `127.0.0.1:5434:5432` in `docker-compose.yml` (5433 is taken by a local PostgreSQL install) and amend FR-021, NFR-DEP-002, plan, research, test-coverage and the Compose comment to 5434 per FR-021 (contradicts)
+- [X] T060 Add the FR-021 manual check to `quickstart.md` section 1: `docker compose port db 5432` prints `127.0.0.1:5434` (never `0.0.0.0`), plus a one-line pgAdmin note (host `localhost`, port 5434); run it and confirm it matches the FR-021 row in `test-coverage.md`, which replaces the "prints nothing" check of T025 per FR-021, FR-028 (partial)
+- [X] T061 [P] Update `docs/architecture.md` section 9 (`db` row, Published column: `127.0.0.1:5434` only, for local tools) and the `POSTGRES_PASSWORD` comment in `.env.example` (reachable inside Compose and on this PC's loopback only, never from other computers) per FR-021, plan: Documents to Update During Implementation (partial)
+- [X] T062 [P] Set `LOG_FILE_BACKUPS = 4` in `backend/app/core/logging.py` so `backend.log` plus its backups make 5 files, update `backend/tests/unit/test_log_files.py` (`backupCount == 4`) and `contracts/log-format.md` ("10 MB per file, 5 files in total") per FR-010 (contradicts)

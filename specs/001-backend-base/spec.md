@@ -24,7 +24,7 @@
 - Q: Should the backend tests use a separate test database, so development data is never touched? → A: Yes. The test run creates its own test database on the same database server, applies the migrations to it, and never touches the development database. (FR-027)
 - Q: If the backend runs in production mode with `LOG_LEVEL=DEBUG`, should it refuse to start or only log a warning? → A: Refuse. An `APP_ENV` setting (`development` or `production`, default `production`) sets the environment. In `production`, DEBUG stops startup with a clear message. In `development`, DEBUG starts with the warning. (FR-001, FR-010, FR-015)
 - Q: Should successful health and readiness checks be logged at INFO like every other request, or only at DEBUG? → A: At INFO like every other request, as NFR-OBS-003 a says. No exception for health checks. (FR-013)
-- Q: Should the backend refuse to start in production if the database password is still the placeholder from `.env.example`? → A: No check for now. The database port is never published to the host (FR-021), so a known password is accepted. Revisit when a production deployment is planned. (FR-002)
+- Q: Should the backend refuse to start in production if the database password is still the placeholder from `.env.example`? → A: No check for now. The database port is published on the loopback address only (`127.0.0.1:5434`, FR-021), never to other computers, so a known password is accepted. Revisit when a production deployment is planned. (FR-002)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -166,7 +166,7 @@ The developer runs the backend tests with one command. The tests need no interne
 
 - **FR-019**: One `docker-compose.yml` MUST define a database service and a backend service, started together with `docker compose up --build`. (NFR-DEP-001, NFR-TST-004)
 - **FR-020**: The backend service MUST start only after the database service passes its health check. (NFR-DEP-005)
-- **FR-021**: The database MUST NOT publish a port to the host; it is reachable only on the private Compose network. (NFR-DEP-002)
+- **FR-021**: The database MUST NOT be reachable from other computers. It is reachable on the private Compose network, and it publishes one port on the loopback address of the host only (`127.0.0.1:5434`, for local tools such as pgAdmin). (NFR-DEP-002)
 - **FR-022**: Database data MUST persist in a named volume across restarts and rebuilds. (NFR-DEP-007)
 - **FR-023**: Database changes MUST be made only through versioned migrations, applied automatically when the backend starts, repeatable and without data loss. If a migration fails, the backend MUST stop with a clear message. (NFR-REL-002, NFR-DEP-006)
 - **FR-024**: The first migration MUST create the `users`, `threads` and `messages` tables described under Key Entities. (NFR-DEP-006, BR-006)
@@ -204,7 +204,7 @@ Columns follow [architecture.md section 5](../../docs/architecture.md). Later fe
 - The backend container in this feature serves the API only. Serving the Angular build from the same container and the first-admin command are delivered by X-01 and later milestones (NFR-DEP-003, 012). Running the container as a non-root user and container log rotation (NFR-DEP-009, 012) formally belong to X-01 but are included here early, because each is a few lines in the Dockerfile and Compose file.
 - Free-text invite URLs (for example an invite link inside a log message) are masked once their format exists. BE-13, which creates invite links, adds that masking rule and its test. Until then, keys named `invite` and `token` query values are already masked (FR-016).
 - `.env.example` sets `APP_ENV=development` and `LOG_LEVEL=INFO` for local use, so a copied `.env` works with no edits. The built-in default of `production` applies only when the key is absent, so a deployment that forgets the key gets the safer behaviour.
-- `.env.example` contains a working database password so a copied `.env` starts with no edits. The backend does not check whether it was changed, because the database is reachable only on the private Compose network (FR-021). A check is revisited when a production deployment is planned (architecture.md section 11).
+- `.env.example` contains a working database password so a copied `.env` starts with no edits. The backend does not check whether it was changed, because the database is reachable only on the private Compose network and on this PC's loopback address (`127.0.0.1:5434`, FR-021). A check is revisited when a production deployment is planned (architecture.md section 11).
 - The test database lives on the local Compose database server, so database tests are still offline and free.
 - Readiness checks only database reachability. Migrations always finish before the backend accepts requests, so "migrated" is implied by "serving".
 - A bounded startup wait for the database (default 30 seconds) is used outside Compose; inside Compose the health-check ordering makes it rarely needed.
