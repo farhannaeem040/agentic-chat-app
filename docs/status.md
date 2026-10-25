@@ -17,9 +17,11 @@ Rewritten at the end of every session. Keep it under one page. Do not copy task 
 - Feature 001 is committed on branch `001-backend-base` (last commit `5320c50`).
 - Not committed: Principle X documentation pass over `backend/` (Workflow, Returns and sample blocks on route handlers, docstrings and example-value comments in `app/core`, `app/db` and `migrations`, one-line docstrings on tests). Comments and docstrings only; the code with docstrings removed parses to the same AST as `5320c50`. 110 tests, ruff and mypy pass as before.
 
+- Not committed: FR-021 amended (2026-10-25). The database is published on `127.0.0.1:5434` for pgAdmin (5433 is taken by a local PostgreSQL install); spec, SRS, plan, research, quickstart, architecture and `.env.example` updated. Convergence T059 to T062 done: the development log now keeps 5 files in total (`backend.log` plus 4 backups, FR-010). 110 tests, ruff and mypy pass.
+
 ## Next step
 1. Review the 001 code, then commit and push (open a pull request to `main` if wanted).
-2. Start the next feature: `003-model-and-stream` (BE-04 to BE-07) or `002-frontend-base` (FE-01, FE-02), which can run in parallel.
+2. Start the next feature: `model-and-stream` (BE-04 to BE-07), which Spec Kit will number `002`. `frontend-base` (FE-01, FE-02) waits for the Stitch wireframes.
 
 ## Blockers and open questions
 - Principle X (constitution v1.1.0) was applied from the owner's instructions, but `.specify/memory/constitution.md` is still v1.0.0 with principles I to IX. The amendment needs to be written and approved.

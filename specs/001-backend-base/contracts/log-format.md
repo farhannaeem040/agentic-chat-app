@@ -1,6 +1,6 @@
 # Contract: Log Format (Backend Base)
 
-One JSON object per line on standard output (FR-009). When `APP_ENV=development`, the same lines also go to `logs/backend.log`, rotated at 10 MB with 5 backups; files older than `LOG_RETENTION_DAYS` are deleted at startup (FR-010).
+One JSON object per line on standard output (FR-009). When `APP_ENV=development`, the same lines also go to `logs/backend.log`, rotated at 10 MB per file, 5 files in total (`backend.log` plus 4 rotated files); files older than `LOG_RETENTION_DAYS` are deleted at startup (FR-010).
 
 ## Fields on every line
 

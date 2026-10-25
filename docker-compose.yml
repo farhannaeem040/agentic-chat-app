@@ -5,7 +5,11 @@ services:
     env_file: .env
     volumes:
       - pgdata:/var/lib/postgresql/data
-    # No ports: the database is reachable only on the private Compose network (FR-021).
+    # Published on 127.0.0.1 only (this PC, never the network) so pgAdmin can connect:
+    # host localhost, port 5434. 5434 on the PC maps to 5432 inside the container (FR-021).
+    # Not 5433: a local PostgreSQL install already uses that port on this PC.
+    ports:
+      - "127.0.0.1:5434:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s

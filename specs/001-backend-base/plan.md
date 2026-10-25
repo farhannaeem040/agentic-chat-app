@@ -84,7 +84,7 @@ routes only       business rules         models, sessions, query functions
 8. **Request pipeline**: one small ASGI middleware applies to every response: request ID in and out, security headers, the request log line (and DEBUG detail), and turning an unhandled exception into a logged 500 with the generic error body. FastAPI's `CORSMiddleware` sits inside it. Exception handlers turn 404, 405 and 422 into the same error shape. (R6)
 9. **Response shapes**: `/healthz` → `{"status": "ok"}`; `/readyz` → `{"status": "ready", "checks": {"database": "ok"}}` or 503 with `not_ready`; every error → `{"error": {"code", "message", "request_id"}}`. See [contracts/http-api.md](contracts/http-api.md). (R7)
 10. **Tests**: `tests/unit/` (no database) and `tests/integration/` (separate test database, migrated once per run with `alembic upgrade head`; tables emptied after each test except the development user). Schema tests use a synchronous `Session` on the same models, which avoids event-loop clashes with the test client. (R8)
-11. **Compose**: `db` (postgres 16, named volume `pgdata`, `pg_isready` health check, no published port) and `app` (root `Dockerfile`, port `${WEB_PORT:-8090}` → 8000, health check on `/readyz`, starts after `db` is healthy, container log rotation 10 MB × 5). (R9)
+11. **Compose**: `db` (postgres 16, named volume `pgdata`, `pg_isready` health check, port published on 127.0.0.1:5434 only) and `app` (root `Dockerfile`, port `${WEB_PORT:-8090}` → 8000, health check on `/readyz`, starts after `db` is healthy, container log rotation 10 MB × 5). (R9)
 
 ## Python Constructs a C# Developer Will Meet
 

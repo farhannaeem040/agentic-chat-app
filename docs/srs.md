@@ -367,7 +367,7 @@ The design is in [architecture.md](architecture.md), section "Deployment". A rev
 | ID | Requirement | Priority | Milestone |
 |----|-------------|----------|-----------|
 | NFR-DEP-001 | The system shall run as two containers (database and application) defined in one `docker-compose.yml`, started with `docker compose up --build`. | Must | MS1 |
-| NFR-DEP-002 | Only the application container shall publish a port to the host (default 8090). The database shall be reachable only on the private Compose network. | Must | MS1 |
+| NFR-DEP-002 | Only the application container shall publish a port to the host (default 8090). The database shall be reachable only on the private Compose network and on the loopback address of the host (`127.0.0.1:5434`, for local tools); never from other computers. | Must | MS1 |
 | NFR-DEP-003 | The application container shall serve the built single-page application and the API from the same origin, with API routes taking priority over the single-page-app fallback. | Must | MS1 |
 | NFR-DEP-004 | Streamed responses shall be sent unbuffered, with headers that stop intermediaries from buffering them, so a proxy can be added later without changing the application. | Must | MS1 |
 | NFR-DEP-005 | Services shall start in dependency order using health checks (database, then application). | Must | MS1 |

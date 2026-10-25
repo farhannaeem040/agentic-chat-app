@@ -76,7 +76,7 @@ Startup order in `app/__main__.py`: load settings → set up logging → DEBUG w
 ## R5. Structured logging, request IDs and masking
 
 **Decision**:
-- Built-in `logging`, one `StreamHandler` to stdout, plus a `RotatingFileHandler` (`logs/backend.log`, 10 MB, 5 backups) when `APP_ENV=development`. At startup, rotated files older than `LOG_RETENTION_DAYS` are deleted.
+- Built-in `logging`, one `StreamHandler` to stdout, plus a `RotatingFileHandler` (`logs/backend.log`, 10 MB per file, 5 files in total: 4 backups) when `APP_ENV=development`. At startup, rotated files older than `LOG_RETENTION_DAYS` are deleted.
 - One `JsonFormatter` writes the fields in [contracts/log-format.md](contracts/log-format.md). Extra fields are passed as `extra={"data": {...}}` and merged into the line.
 - `request_id_var: ContextVar[str | None]` (Python's `AsyncLocal<T>`), set by the middleware and read by the formatter, so every line written during a request carries the ID without passing it around.
 - Masking in `core/masking.py`, called by the formatter on every record at every level:
@@ -165,4 +165,4 @@ The `route` field uses the matched route template when the router provides one, 
 **Alternatives considered**:
 - `backend/Dockerfile` now, moved to the root in X-01: extra churn.
 - Installing curl for the health check: extra package just for a check that Python already does.
-- Publishing the database port for local tools: forbidden by FR-021; `docker compose exec db psql` covers inspection.
+- Publishing the database port for local tools: allowed on loopback only (`127.0.0.1:5434`, FR-021), so pgAdmin works; never on `0.0.0.0`.

@@ -26,7 +26,7 @@ Run the automated tests with `docker compose run --rm app pytest`.
 | FR-018 | `unit/test_log_format.py` :: `test_security_logger_lines_are_tagged` | |
 | FR-019 | Every integration test runs through the Compose stack | Quickstart 1 |
 | FR-020 | | Quickstart 1 (`db` healthy before `app` starts) |
-| FR-021 | | Quickstart 1 (`docker compose port db 5432` publishes nothing) |
+| FR-021 | | Quickstart 1 (`docker compose port db 5432` shows `127.0.0.1:5434` and nothing on `0.0.0.0`) |
 | FR-022 | | Quickstart 5 (`down` and `up --build` keep rows) |
 | FR-023 | `integration/test_migrations.py` :: `test_running_migrations_again_changes_nothing`, `test_models_match_the_migrated_database`, `test_failing_revision_leaves_nothing_behind`; `unit/test_startup.py` :: `test_failing_migration_stops_startup` | Quickstart 5 |
 | FR-024 | `integration/test_migrations.py` :: `test_first_migration_creates_the_tables` | Quickstart 5 |

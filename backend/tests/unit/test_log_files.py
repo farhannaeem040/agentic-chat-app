@@ -21,18 +21,18 @@ def file_handlers() -> list[RotatingFileHandler]:
 
 
 def test_development_writes_a_rotating_file(tmp_path: Path) -> None:
-    """Development logs to backend.log, rotated at 10 MB, 5 backups. Input: setup_logging with APP_ENV=development."""
+    """Development logs to backend.log, rotated at 10 MB, 5 files. Input: setup_logging with APP_ENV=development."""
     setup_logging(make_settings(app_env="development"), log_dir=tmp_path)
 
     [handler] = file_handlers()
     assert Path(handler.baseFilename) == tmp_path / "backend.log"
     assert handler.maxBytes == 10 * 1024 * 1024
-    assert handler.backupCount == 5
+    assert handler.backupCount == 4  # backend.log plus backend.log.1 to .4: 5 files (FR-010)
 
 
 def test_old_log_files_are_deleted_at_setup(tmp_path: Path) -> None:
-    """Files older than the retention are deleted at setup. Input: a 15-day-old backend.log.5 with retention 14 days."""
-    old_file = tmp_path / "backend.log.5"
+    """Files older than the retention are deleted at setup. Input: a 15-day-old backend.log.4 with retention 14 days."""
+    old_file = tmp_path / "backend.log.4"
     new_file = tmp_path / "backend.log.1"
     old_file.write_text("old")
     new_file.write_text("new")

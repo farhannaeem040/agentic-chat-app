@@ -27,6 +27,14 @@ curl.exe -i http://localhost:8090/api/v1/readyz
 
 Expected: `200` with the bodies in [http-api.md](contracts/http-api.md), an `X-Request-ID` header and the three security headers.
 
+```powershell
+docker compose port db 5432
+```
+
+Expected: `127.0.0.1:5434`, never `0.0.0.0` (FR-021). The database is reachable from this PC only, not from other computers.
+
+To browse the tables in pgAdmin (or DBeaver): host `localhost`, port `5434`, database `chatapp`, user `chatapp`, password `POSTGRES_PASSWORD` from `.env`. The test run uses a separate database, `chatapp_test`.
+
 ## 2. Readiness follows the database (User Story 1, SC-002)
 
 ```powershell

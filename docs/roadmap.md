@@ -56,14 +56,16 @@ Goal: a person types a message and watches a streamed answer, can stop it, and p
 
 ### Spec Kit features for this phase
 
-| Feature | Milestones | Notes |
-|---------|-----------|-------|
-| 001-backend-base | BE-01, BE-02, BE-03 | The base. Everything else builds on it |
-| 002-frontend-base | FE-01, FE-02 | Can run in parallel with 001 |
-| 003-model-and-stream | BE-04, BE-05, BE-06, BE-07 | The core backend behavior |
-| 004-chat-ui | FE-03, FE-04, FE-05 | Starts after 002. FE-04 needs BE-05 from 003 |
-| 005-client-logging | BE-08, FE-06 | Both sides of frontend logging |
-| 006-one-command-run | X-01, X-02, BE-09 | Joins everything and proves it works |
+Spec Kit numbers features in the order they are created, so only 001 is fixed. The names below are the plan; the number each gets is whatever comes next.
+
+| Feature (name) | Milestones | Notes |
+|----------------|-----------|-------|
+| 001-backend-base | BE-01, BE-02, BE-03 | Done. The base everything else builds on |
+| model-and-stream | BE-04, BE-05, BE-06, BE-07 | The core backend behavior. Needs no design, so it goes first |
+| frontend-base | FE-01, FE-02 | Needs the Stitch wireframes first. Can run in parallel with the backend features |
+| chat-ui | FE-03, FE-04, FE-05 | Starts after frontend-base. FE-04 needs BE-05 from model-and-stream |
+| client-logging | BE-08, FE-06 | Both sides of frontend logging |
+| one-command-run | X-01, X-02, BE-09 | Joins everything and proves it works |
 
 ### Phase exit criteria
 - [ ] `docker compose up --build` starts the database and app, and the page loads at `http://localhost:8090`

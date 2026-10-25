@@ -181,7 +181,7 @@ Docker Compose with two services (NFR-DEP-001 to 012):
 
 | Service | Build | Published | Notes |
 |---------|-------|-----------|-------|
-| `db` | `postgres:16-alpine` | none | Named volume `pgdata`, health check `pg_isready` |
+| `db` | `postgres:16-alpine` | `127.0.0.1:5434` only (local tools such as pgAdmin; never other computers) | Named volume `pgdata`, health check `pg_isready` |
 | `app` | One multi-stage Dockerfile: build Angular, then copy the output into the Python image | `${WEB_PORT:-8090}` | Runs as non-root, applies migrations on start, serves API and Angular files, health check on `/readyz`. Starts after `db` is healthy |
 
 Single-page-app handling: the backend serves `index.html` for unknown non-API paths, and `/api/...` always takes priority.

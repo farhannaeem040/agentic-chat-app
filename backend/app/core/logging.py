@@ -18,7 +18,7 @@ from app.core.masking import mask_data, register_secrets, scrub_text
 
 LOG_FILE_NAME = "backend.log"
 LOG_FILE_MAX_BYTES = 10 * 1024 * 1024
-LOG_FILE_BACKUPS = 5
+LOG_FILE_BACKUPS = 4  # backend.log plus 4 rotated files: 5 files in total (FR-010)
 DEBUG_WARNING = "DEBUG logging is on: request and response content is logged. Development only."
 
 # Like AsyncLocal<T>: each request (async task) sees its own value.
@@ -88,7 +88,7 @@ def setup_logging(settings: Settings, log_dir: Path = Path("logs")) -> None:
     root.setLevel(settings.log_level)  # "INFO": root.level becomes 20
 
     if settings.app_env == "development":  # production writes stdout only
-        # adds logs/backend.log, rotated at 10 MB with 5 backups
+        # adds logs/backend.log, rotated at 10 MB, 5 files in total
         root.addHandler(_development_file_handler(log_dir, settings.log_retention_days, formatter))
 
     # SQLAlchemy logs every SQL statement and its parameters at INFO; keep it to problems only.
@@ -103,11 +103,11 @@ def _development_file_handler(log_dir: Path, retention_days: int, formatter: Jso
     """Create the development log file handler after deleting files older than the retention period.
 
     Inputs: for example (Path("logs"), 14, formatter). Output: a handler writing logs/backend.log,
-    rotated at 10 MB into backend.log.1 to backend.log.5.
+    rotated at 10 MB into backend.log.1 to backend.log.4 (5 files in total).
     """
     log_dir.mkdir(parents=True, exist_ok=True)  # creates logs/ if it is missing
-    _delete_files_older_than(log_dir, retention_days)  # removes, for example, a 15-day-old backend.log.5
-    # RotatingFileHandler("logs/backend.log", maxBytes=10485760, backupCount=5, encoding="utf-8")
+    _delete_files_older_than(log_dir, retention_days)  # removes, for example, a 15-day-old backend.log.4
+    # RotatingFileHandler("logs/backend.log", maxBytes=10485760, backupCount=4, encoding="utf-8")
     handler = RotatingFileHandler(
         log_dir / LOG_FILE_NAME, maxBytes=LOG_FILE_MAX_BYTES, backupCount=LOG_FILE_BACKUPS, encoding="utf-8"
     )
@@ -118,12 +118,12 @@ def _development_file_handler(log_dir: Path, retention_days: int, formatter: Jso
 def _delete_files_older_than(folder: Path, days: int) -> None:
     """Delete files in the folder last changed more than `days` days ago.
 
-    Inputs: for example (Path("logs"), 14). Output: none; a backend.log.5 last written 15 days ago is deleted.
+    Inputs: for example (Path("logs"), 14). Output: none; a backend.log.4 last written 15 days ago is deleted.
     """
     cutoff = time.time() - days * 24 * 60 * 60  # cutoff = now minus 1209600 seconds for 14 days
-    for path in folder.iterdir():  # path = Path("logs/backend.log.5")
+    for path in folder.iterdir():  # path = Path("logs/backend.log.4")
         if path.is_file() and path.stat().st_mtime < cutoff:  # a file last changed before the cutoff
-            path.unlink()  # deletes logs/backend.log.5
+            path.unlink()  # deletes logs/backend.log.4
 
 
 def log_startup_warnings(settings: Settings) -> None:
