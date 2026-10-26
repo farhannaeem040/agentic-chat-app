@@ -2,33 +2,33 @@
 
 Rewritten at the end of every session. Keep it under one page. Do not copy task or milestone progress here, link to it.
 
-**Last updated:** 2026-10-24
+**Last updated:** 2026-10-26
 
 ## Where we are
-- Phase MS1. BE-01, BE-02 and BE-03 are done ([roadmap](roadmap.md)): feature [`001-backend-base`](../specs/001-backend-base/spec.md) is implemented, all 58 [tasks](../specs/001-backend-base/tasks.md) checked off.
-- The backend runs with `docker compose up --build`: configuration checked at startup, `/healthz` and `/readyz`, JSON logs with request IDs and masking, security headers, PostgreSQL with Alembic migration `0001` (`users` with the development user, `threads`, `messages`).
-- 110 automated tests pass offline in about 4 seconds; ruff, format check and `mypy --strict` are clean. FR-to-test map: [test-coverage.md](../specs/001-backend-base/test-coverage.md).
+- Phase MS1. BE-01 to BE-03 are done ([roadmap](roadmap.md)): feature [`001-backend-base`](../specs/001-backend-base/spec.md) is merged to `main` (PRs #1 and #2).
+- Feature [`002-model-and-stream`](../specs/002-model-and-stream/spec.md) (BE-04 to BE-07) is specified, clarified and planned. The design is in [plan.md](../specs/002-model-and-stream/plan.md), [research.md](../specs/002-model-and-stream/research.md), [data-model.md](../specs/002-model-and-stream/data-model.md), [contracts/](../specs/002-model-and-stream/contracts/) and [quickstart.md](../specs/002-model-and-stream/quickstart.md). No code yet.
 
 ## Done so far
 - Documents, Spec Kit, constitution v1.0.0, roadmap with BE/FE/X milestones, GitHub repo `farhannaeem040/agentic-chat-app` (private).
-- Feature 001 specified, clarified, planned (layers, SQLAlchemy, Alembic), analysed and implemented.
+- Feature 001 specified, planned, implemented, reviewed and merged (110 tests, ruff and `mypy --strict` clean).
+- Feature 002: spec clarified on 2026-10-26 (a repeated client message ID gets `409 duplicate_message` with the existing IDs; a failed turn is left out of the model input). Plan written with the owner's instruction "readability over fewer lines".
 
 ## In progress
-- Feature 001 is committed on branch `001-backend-base` (last commit `5320c50`).
-- Not committed: Principle X documentation pass over `backend/` (Workflow, Returns and sample blocks on route handlers, docstrings and example-value comments in `app/core`, `app/db` and `migrations`, one-line docstrings on tests). Comments and docstrings only; the code with docstrings removed parses to the same AST as `5320c50`. 110 tests, ruff and mypy pass as before.
-
-- Not committed: FR-021 amended (2026-10-25). The database is published on `127.0.0.1:5434` for pgAdmin (5433 is taken by a local PostgreSQL install); spec, SRS, plan, research, quickstart, architecture and `.env.example` updated. Convergence T059 to T062 done: the development log now keeps 5 files in total (`backend.log` plus 4 backups, FR-010). 110 tests, ruff and mypy pass.
+- `specs/002-model-and-stream/` is not committed yet, and the work is on `main`. Create branch `002-model-and-stream` before committing.
 
 ## Next step
-1. Review the 001 code, then commit and push (open a pull request to `main` if wanted).
-2. Start the next feature: `model-and-stream` (BE-04 to BE-07), which Spec Kit will number `002`. `frontend-base` (FE-01, FE-02) waits for the Stitch wireframes.
+1. Review the 002 plan and its open points (below).
+2. Run `/speckit-tasks`, then `/speckit-analyze`, then `/speckit-implement`.
 
 ## Blockers and open questions
+- 002 open points, each with a default in the plan ([plan.md, "Open Points for the Owner"](../specs/002-model-and-stream/plan.md#open-points-for-the-owner)):
+  1. A fifth provider needs one `case` in code, while SRS FR-AGT-007 says "no code". Default: keep the `case`.
+  2. Message length is counted in Unicode code points; FE-03 must count the same way. Default: code points.
+  3. OpenAI and Anthropic model names and prices are looked up at implementation and checked in BE-09.
 - Principle X (constitution v1.1.0) was applied from the owner's instructions, but `.specify/memory/constitution.md` is still v1.0.0 with principles I to IX. The amendment needs to be written and approved.
-- Starlette now warns that `httpx` with its test client is deprecated in favour of `httpx2`. Tests pass; switching is a one-line change to `requirements-dev.txt` once you agree (the plan names `httpx`).
+- Starlette warns that `httpx` with its test client is deprecated in favour of `httpx2`. Tests pass; switching is a one-line change once you agree.
 - NFR-MNT-004 asks for lint and type checks in CI. They run locally only; CI arrives with X-02.
-- Decided 2026-10-24: a refused CORS preflight never gets `Access-Control-Allow-Origin`, though Starlette still sends its fixed method and header lists (recorded in architecture.md section 6 and the 001 contract).
-- Which model or provider first (suggested: Ollama)? Needs laptop RAM and GPU to suggest a model. Needed for BE-04.
+- Ollama model `qwen3.5:4b` is the default (owner's choice). `context_window` starts at 8192 in `models.yaml`; raise it if the laptop has the memory.
 - Meaning of "ID": login identifier with optional email?
 - Default usage limits (can wait until MS3).
 - Wireframes from Google Stitch are not yet created ([ui/stitch-designs.md](ui/stitch-designs.md)); needed before FE-02.
