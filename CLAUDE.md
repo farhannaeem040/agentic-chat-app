@@ -18,6 +18,7 @@ The `project-context` skill does this (start mode) and the end-of-session update
 - Every spec and task cites requirement IDs (FR-, NFR-, BR-). Keep one place for each fact and link to it.
 - Work one feature at a time. Read and approve each generated spec, plan and tasks file before the next step.
 - Before finishing a task, update `docs/status.md`.
+- When you add, remove or change an API route (path, method, request, response, error code or event), update the Postman collection in `postman/` in the same feature: description, saved examples and tests (constitution Principle X, NFR-MNT-009).
 
 ## Code style: simple first (very important)
 - Keep code and architecture as simple as possible. Do not add a layer, pattern, abstraction or dependency unless the current task needs it.
@@ -34,8 +35,8 @@ The `project-context` skill does this (start mode) and the end-of-session update
 - Conversation state lives in our own tables (BR-006). Plain CSS tokens, no UI framework.
 
 ## Commands
-- Run everything: `docker compose up --build` then open http://localhost:8090 (needs `.env`, copied from `.env.example`)
-- Backend tests: `docker compose run --rm app pytest` (rebuild with `docker compose build app` after code changes, or mount the source: `docker compose run --rm -v ./backend:/app -v ./.env.example:/app/.env.example app pytest`)
+- Run everything: `docker compose up --build` then open http://localhost:8090 (needs a local `.env`, git-ignored, never committed; keys are listed in the features' `contracts/configuration.md`)
+- Backend tests: `docker compose run --rm app pytest` (rebuild with `docker compose build app` after code changes, or mount the source: `docker compose run --rm -v ./backend:/app app pytest`)
 - Backend lint and types: `docker compose run --rm app sh -c "ruff check . && ruff format --check . && mypy"`
 - New migration: change `backend/app/db/models.py`, then `docker compose run --rm -v ./backend:/app app alembic revision --autogenerate --rev-id NNNN -m "short name"`, then review the generated file by hand
 - Frontend tests and lint: see `frontend/README.md` (once feature 002 exists)

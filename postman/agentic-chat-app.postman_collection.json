@@ -1,0 +1,1874 @@
+{
+  "info": {
+    "_postman_id": "6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f",
+    "name": "Agentic Chat App",
+    "description": "Every API route of the Agentic Chat Assistant backend, grouped by feature. Kept in step with the code: constitution Principle X says every change to a route (path, method, request, response, error code or event) updates this collection in the same feature, including descriptions, saved examples and tests.\n\n**Setup**\n1. Start the app: `docker compose up --build` (needs a local `.env`; see README.md).\n2. In Postman: Import, pick `postman/agentic-chat-app.postman_collection.json` and `postman/local.postman_environment.json`, then select the **local** environment.\n\n**Variables** (environment \"local\")\n- `baseUrl`: `http://localhost:8090`\n- `clientMessageId`: set to a new UUID before each send by the request's pre-request script\n- `threadId`: saved by \"Send a message (new thread)\", used by the follow-up requests\n\nNo passwords, API keys or tokens belong in this collection or its environment.\n\nErrors use one shape: `{\"error\": {\"code\", \"message\", \"request_id\"}}`; 422 adds `fields`, 409 `duplicate_message` adds `details`. Every response carries `X-Request-ID` (send your own to find the request in the logs).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "description": "Liveness and readiness checks (feature 001, BE-01). Each answers on two paths: unprefixed for container health checks, and under /api/v1 for the API surface.",
+      "item": [
+        {
+          "name": "Liveness",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body says ok', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('ok');",
+                  "});",
+                  "",
+                  "pm.test('Response carries X-Request-ID', function () {",
+                  "    pm.expect(pm.response.headers.has('X-Request-ID')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/healthz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "healthz"
+              ]
+            },
+            "description": "Alive whenever the process can answer. Never touches the database (001 FR-003). Also served at /api/v1/healthz.\n\n**Workflow**\n1. Return the fixed body `{\"status\": \"ok\"}`. Nothing is checked: answering at all proves the process is alive.\n2. The request middleware adds `X-Request-ID` and the security headers on the way out.\n\n**Returns**\n- `200 OK`: always. It never returns 503, even when the database is down.\n- `405 Method Not Allowed`: any method but GET, with the error body (`method_not_allowed`).\n- `500 Internal Server Error`: only if something outside the route fails; the middleware answers it.\n\n**Sample request**\n```\nGET /healthz HTTP/1.1\nX-Request-ID: manual-check-1\n```\n\n**Sample response (200)**\n```json\n{ \"status\": \"ok\" }\n```\n\nContract: `specs/001-backend-base/contracts/http-api.md`."
+          },
+          "response": [
+            {
+              "name": "200 alive",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/healthz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "healthz"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\"\n}"
+            },
+            {
+              "name": "405 method_not_allowed (POST)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/healthz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "healthz"
+                  ]
+                }
+              },
+              "status": "Method Not Allowed",
+              "code": 405,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"method_not_allowed\",\n    \"message\": \"This method is not allowed here.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Readiness",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 (ready) or 503 (not ready)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 503]);",
+                  "});",
+                  "",
+                  "pm.test('Body matches the status', function () {",
+                  "    const body = pm.response.json();",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.expect(body.status).to.eql('ready');",
+                  "        pm.expect(body.checks.database).to.eql('ok');",
+                  "    } else {",
+                  "        pm.expect(body.status).to.eql('not_ready');",
+                  "        pm.expect(body.request_id).to.be.a('string');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/readyz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "readyz"
+              ]
+            },
+            "description": "Ready only when the database answers `SELECT 1` within 2 seconds (001 FR-004, FR-005). Also served at /api/v1/readyz.\n\n**Workflow**\n1. Ask the database for `SELECT 1`, giving up after 2 seconds.\n2. If it answered, return 200 with the ready body.\n3. If it did not (down, too slow, or not started), return 503 with the not-ready body and the request ID.\n4. The request middleware adds `X-Request-ID` and the security headers on the way out.\n\n**Returns**\n- `200 OK`: the database answered within 2 seconds.\n- `503 Service Unavailable`: the database did not answer within 2 seconds.\n- `405 Method Not Allowed`: any method but GET.\n- `500 Internal Server Error`: only if something outside the route fails.\n\n**Sample request**\n```\nGET /readyz HTTP/1.1\nX-Request-ID: manual-check-1\n```\n\n**Sample response (200)**\n```json\n{ \"status\": \"ready\", \"checks\": { \"database\": \"ok\" } }\n```\n\n**Sample response (503)**\n```json\n{ \"status\": \"not_ready\", \"checks\": { \"database\": \"unreachable\" }, \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\" }\n```\n\nContract: `specs/001-backend-base/contracts/http-api.md`."
+          },
+          "response": [
+            {
+              "name": "200 ready",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/readyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "readyz"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ready\",\n  \"checks\": {\n    \"database\": \"ok\"\n  }\n}"
+            },
+            {
+              "name": "503 not_ready",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/readyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "readyz"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"not_ready\",\n  \"checks\": {\n    \"database\": \"unreachable\"\n  },\n  \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Liveness (API path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body says ok', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('ok');",
+                  "});",
+                  "",
+                  "pm.test('Response carries X-Request-ID', function () {",
+                  "    pm.expect(pm.response.headers.has('X-Request-ID')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/healthz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "healthz"
+              ]
+            },
+            "description": "Alive whenever the process can answer. Never touches the database (001 FR-003). Also served at /healthz.\n\n**Workflow**\n1. Return the fixed body `{\"status\": \"ok\"}`. Nothing is checked: answering at all proves the process is alive.\n2. The request middleware adds `X-Request-ID` and the security headers on the way out.\n\n**Returns**\n- `200 OK`: always. It never returns 503, even when the database is down.\n- `405 Method Not Allowed`: any method but GET, with the error body (`method_not_allowed`).\n- `500 Internal Server Error`: only if something outside the route fails; the middleware answers it.\n\n**Sample request**\n```\nGET /api/v1/healthz HTTP/1.1\nX-Request-ID: manual-check-1\n```\n\n**Sample response (200)**\n```json\n{ \"status\": \"ok\" }\n```\n\nContract: `specs/001-backend-base/contracts/http-api.md`."
+          },
+          "response": [
+            {
+              "name": "200 alive",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/healthz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "healthz"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\"\n}"
+            },
+            {
+              "name": "405 method_not_allowed (POST)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/healthz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "healthz"
+                  ]
+                }
+              },
+              "status": "Method Not Allowed",
+              "code": 405,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"method_not_allowed\",\n    \"message\": \"This method is not allowed here.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Readiness (API path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 (ready) or 503 (not ready)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 503]);",
+                  "});",
+                  "",
+                  "pm.test('Body matches the status', function () {",
+                  "    const body = pm.response.json();",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.expect(body.status).to.eql('ready');",
+                  "        pm.expect(body.checks.database).to.eql('ok');",
+                  "    } else {",
+                  "        pm.expect(body.status).to.eql('not_ready');",
+                  "        pm.expect(body.request_id).to.be.a('string');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/readyz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "readyz"
+              ]
+            },
+            "description": "Ready only when the database answers `SELECT 1` within 2 seconds (001 FR-004, FR-005). Also served at /readyz.\n\n**Workflow**\n1. Ask the database for `SELECT 1`, giving up after 2 seconds.\n2. If it answered, return 200 with the ready body.\n3. If it did not (down, too slow, or not started), return 503 with the not-ready body and the request ID.\n4. The request middleware adds `X-Request-ID` and the security headers on the way out.\n\n**Returns**\n- `200 OK`: the database answered within 2 seconds.\n- `503 Service Unavailable`: the database did not answer within 2 seconds.\n- `405 Method Not Allowed`: any method but GET.\n- `500 Internal Server Error`: only if something outside the route fails.\n\n**Sample request**\n```\nGET /api/v1/readyz HTTP/1.1\nX-Request-ID: manual-check-1\n```\n\n**Sample response (200)**\n```json\n{ \"status\": \"ready\", \"checks\": { \"database\": \"ok\" } }\n```\n\n**Sample response (503)**\n```json\n{ \"status\": \"not_ready\", \"checks\": { \"database\": \"unreachable\" }, \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\" }\n```\n\nContract: `specs/001-backend-base/contracts/http-api.md`."
+          },
+          "response": [
+            {
+              "name": "200 ready",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/readyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "readyz"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ready\",\n  \"checks\": {\n    \"database\": \"ok\"\n  }\n}"
+            },
+            {
+              "name": "503 not_ready",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/readyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "readyz"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"not_ready\",\n  \"checks\": {\n    \"database\": \"unreachable\"\n  },\n  \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Chat",
+      "description": "Send a message and stream the answer, and stop a reply (feature 002, BE-05 to BE-07). Every request acts as the development user until login arrives (BE-12). Run them in this order: send (new thread), send to the current thread, send the same message again, send only whitespace, then stop.",
+      "item": [
+        {
+          "name": "Send a message (new thread)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Every message needs a new client message ID (a UUID). Re-using one gives 409 duplicate_message.",
+                  "pm.environment.set('clientMessageId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The response is Server-Sent Events. Turn the body into a list of { name, data }.",
+                  "function readEvents(text) {",
+                  "    const events = [];",
+                  "    for (const block of text.split('\\n\\n')) {",
+                  "        let name = null;",
+                  "        let data = null;",
+                  "        for (const line of block.split('\\n')) {",
+                  "            if (line.startsWith('event: ')) {",
+                  "                name = line.slice('event: '.length);",
+                  "            }",
+                  "            if (line.startsWith('data: ')) {",
+                  "                data = JSON.parse(line.slice('data: '.length));",
+                  "            }",
+                  "        }",
+                  "        if (name !== null) {",
+                  "            events.push({ name: name, data: data });",
+                  "        }",
+                  "    }",
+                  "    return events;",
+                  "}",
+                  "",
+                  "pm.test('Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('The response is an event stream', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/event-stream');",
+                  "});",
+                  "",
+                  "const events = readEvents(pm.response.text());",
+                  "",
+                  "pm.test('The first event is run_started', function () {",
+                  "    pm.expect(events[0].name).to.eql('run_started');",
+                  "});",
+                  "",
+                  "pm.test('The stream ends with exactly one done or error event', function () {",
+                  "    const finalEvents = events.filter(function (event) {",
+                  "        return event.name === 'done' || event.name === 'error';",
+                  "    });",
+                  "    pm.expect(finalEvents.length).to.eql(1);",
+                  "    pm.expect(events[events.length - 1].name).to.eql(finalEvents[0].name);",
+                  "});",
+                  "",
+                  "// Remember the new thread, for 'Send a message to the current thread' and 'Stop the current thread's reply'.",
+                  "if (events.length > 0 && events[0].name === 'run_started') {",
+                  "    pm.environment.set('threadId', events[0].data.thread_id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/chat/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "stream"
+              ]
+            },
+            "description": "Send one message and stream the answer as Server-Sent Events (002 FR-008 to FR-013, FR-017 to FR-022).\n\n**The response is Server-Sent Events**, not JSON: `run_started`, then `text_delta` events as the answer grows, then exactly one `done` or `error`. Postman shows the events as they arrive; the tests run once the stream has ended. A failure after the stream has opened is an `error` event inside a 200 response, not an HTTP status.\n\nThe pre-request script sets `clientMessageId` to a new UUID for every send. The tests save the new thread's ID in `threadId`, for \"Send a message to the current thread\" and \"Stop the current thread's reply\".\n\n**Body**\n| Field | Rules |\n|-------|-------|\n| `text` | Required. 1 to 8,000 characters (Unicode code points), not only whitespace. Saved exactly as sent |\n| `client_message_id` | Required UUID, new for every message. Unique per user |\n| `thread_id` | Optional UUID. Absent or null starts a new thread |\n\nThe whole body is at most 256 KB.\n\n**Workflow**\n1. The body size limit refuses a body over 256 KB (413), and FastAPI validates the body (422). Nothing is saved for a refused request.\n2. The service checks the thread (404 if it is not the user's), refuses a repeated client message ID (409 `duplicate_message`, or 409 `run_active` while that message's reply is still running), refuses a second send to a thread whose reply is running (409 `run_active`), saves the user message and an empty streaming assistant message, and starts the run.\n3. Answer 200 with the event stream: `run_started`, `text_delta` events, then exactly one `done` or `error`.\n4. The request middleware adds `X-Request-ID` and the security headers; the stream headers stop proxies from buffering it.\n\n**Returns**\n- `200 OK`: the event stream (`text/event-stream`), always, once it has opened.\n- `404 Not Found`: `thread_id` is not a thread of this user.\n- `409 Conflict`: `run_active` (a reply is already running in this thread) or `duplicate_message` (this client message ID was already sent; `details` give the earlier thread and message IDs).\n- `413 Content Too Large`: `request_too_large`, the body is over 256 KB.\n- `422 Unprocessable Entity`: `validation_error`; `fields` lists what was wrong, never the value.\n- `500 Internal Server Error`: an unexpected failure before the stream opened.\n\n**Error event categories** (inside a 200 stream): `model_error`, `rate_limited`, `timeout`, `internal_error`.\n\n**Sample request**\n```\nPOST /api/v1/chat/stream HTTP/1.1\nContent-Type: application/json\nX-Request-ID: manual-check-1\n\n{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"7b0c2f4e-1d3a-4c5b-9e8f-0a1b2c3d4e5f\",\n  \"thread_id\": null\n}\n```\n\n**Sample response (200)**\n```\nevent: run_started\ndata: {\"run_id\": \"c1d2e3f4-0000-4000-8000-000000000000\", \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\", \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\", \"assistant_message_id\": \"f9e8d7c6-0000-4000-8000-000000000000\"}\n\nevent: text_delta\ndata: {\"text\": \"The capital \"}\n\nevent: text_delta\ndata: {\"text\": \"of France is Paris.\"}\n\nevent: done\ndata: {\"status\": \"complete\"}\n```\n\n**Sample response (409)**\n```json\n{\n  \"error\": {\n    \"code\": \"duplicate_message\",\n    \"message\": \"This message was already sent.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"details\": {\n      \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\",\n      \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\"\n    }\n  }\n}\n```\n\nContracts: `specs/002-model-and-stream/contracts/http-api.md` and `stream-events.md`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 stream, done complete",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/event-stream; charset=utf-8"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-cache, no-transform"
+                },
+                {
+                  "key": "X-Accel-Buffering",
+                  "value": "no"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "event: run_started\ndata: {\"run_id\": \"c1d2e3f4-0000-4000-8000-000000000000\", \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\", \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\", \"assistant_message_id\": \"f9e8d7c6-0000-4000-8000-000000000000\"}\n\nevent: text_delta\ndata: {\"text\": \"The capital \"}\n\nevent: text_delta\ndata: {\"text\": \"of France is Paris.\"}\n\nevent: done\ndata: {\"status\": \"complete\"}\n\n"
+            },
+            {
+              "name": "200 stream, error model_error",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/event-stream; charset=utf-8"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-cache, no-transform"
+                },
+                {
+                  "key": "X-Accel-Buffering",
+                  "value": "no"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "event: run_started\ndata: {\"run_id\": \"c1d2e3f4-0000-4000-8000-000000000000\", \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\", \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\", \"assistant_message_id\": \"f9e8d7c6-0000-4000-8000-000000000000\"}\n\nevent: error\ndata: {\"category\": \"model_error\", \"message\": \"The model could not answer. Please try again.\", \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"}\n\n"
+            },
+            {
+              "name": "200 stream, error rate_limited",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/event-stream; charset=utf-8"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-cache, no-transform"
+                },
+                {
+                  "key": "X-Accel-Buffering",
+                  "value": "no"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "event: run_started\ndata: {\"run_id\": \"c1d2e3f4-0000-4000-8000-000000000000\", \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\", \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\", \"assistant_message_id\": \"f9e8d7c6-0000-4000-8000-000000000000\"}\n\nevent: error\ndata: {\"category\": \"rate_limited\", \"message\": \"The model provider is busy right now. Please wait a moment and try again.\", \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"}\n\n"
+            },
+            {
+              "name": "200 stream, error timeout",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/event-stream; charset=utf-8"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-cache, no-transform"
+                },
+                {
+                  "key": "X-Accel-Buffering",
+                  "value": "no"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "event: run_started\ndata: {\"run_id\": \"c1d2e3f4-0000-4000-8000-000000000000\", \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\", \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\", \"assistant_message_id\": \"f9e8d7c6-0000-4000-8000-000000000000\"}\n\nevent: text_delta\ndata: {\"text\": \"The capital \"}\n\nevent: error\ndata: {\"category\": \"timeout\", \"message\": \"The answer took too long and was stopped. The partial answer was kept.\", \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"}\n\n"
+            },
+            {
+              "name": "200 stream, error internal_error",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/event-stream; charset=utf-8"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-cache, no-transform"
+                },
+                {
+                  "key": "X-Accel-Buffering",
+                  "value": "no"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "event: run_started\ndata: {\"run_id\": \"c1d2e3f4-0000-4000-8000-000000000000\", \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\", \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\", \"assistant_message_id\": \"f9e8d7c6-0000-4000-8000-000000000000\"}\n\nevent: text_delta\ndata: {\"text\": \"The capital \"}\n\nevent: error\ndata: {\"category\": \"internal_error\", \"message\": \"Something went wrong. Please quote the reference if you report it.\", \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"}\n\n"
+            },
+            {
+              "name": "404 not_found (thread not found)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"not_found\",\n    \"message\": \"The requested resource was not found.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            },
+            {
+              "name": "409 run_active",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"run_active\",\n    \"message\": \"A reply is already running in this thread. Wait for it to finish or stop it.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            },
+            {
+              "name": "409 duplicate_message",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"duplicate_message\",\n    \"message\": \"This message was already sent.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"details\": {\n      \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\",\n      \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\"\n    }\n  }\n}"
+            },
+            {
+              "name": "413 request_too_large",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Content Too Large",
+              "code": 413,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"request_too_large\",\n    \"message\": \"The request is too large.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            },
+            {
+              "name": "422 validation_error (whitespace only)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"validation_error\",\n    \"message\": \"The request is invalid.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"fields\": [\n      {\n        \"field\": \"body.text\",\n        \"issue\": \"Value error, must contain a character that is not whitespace\"\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "422 validation_error (over 8,000 characters)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"validation_error\",\n    \"message\": \"The request is invalid.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"fields\": [\n      {\n        \"field\": \"body.text\",\n        \"issue\": \"String should have at most 8000 characters\"\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Send a message to the current thread",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Every message needs a new client message ID (a UUID). Re-using one gives 409 duplicate_message.",
+                  "pm.environment.set('clientMessageId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The response is Server-Sent Events. Turn the body into a list of { name, data }.",
+                  "function readEvents(text) {",
+                  "    const events = [];",
+                  "    for (const block of text.split('\\n\\n')) {",
+                  "        let name = null;",
+                  "        let data = null;",
+                  "        for (const line of block.split('\\n')) {",
+                  "            if (line.startsWith('event: ')) {",
+                  "                name = line.slice('event: '.length);",
+                  "            }",
+                  "            if (line.startsWith('data: ')) {",
+                  "                data = JSON.parse(line.slice('data: '.length));",
+                  "            }",
+                  "        }",
+                  "        if (name !== null) {",
+                  "            events.push({ name: name, data: data });",
+                  "        }",
+                  "    }",
+                  "    return events;",
+                  "}",
+                  "",
+                  "pm.test('Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('The response is an event stream', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/event-stream');",
+                  "});",
+                  "",
+                  "const events = readEvents(pm.response.text());",
+                  "",
+                  "pm.test('The first event is run_started', function () {",
+                  "    pm.expect(events[0].name).to.eql('run_started');",
+                  "});",
+                  "",
+                  "pm.test('The stream ends with exactly one done or error event', function () {",
+                  "    const finalEvents = events.filter(function (event) {",
+                  "        return event.name === 'done' || event.name === 'error';",
+                  "    });",
+                  "    pm.expect(finalEvents.length).to.eql(1);",
+                  "    pm.expect(events[events.length - 1].name).to.eql(finalEvents[0].name);",
+                  "});",
+                  "",
+                  "pm.test('The reply belongs to the current thread', function () {",
+                  "    pm.expect(events[0].data.thread_id).to.eql(pm.environment.get('threadId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/chat/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "stream"
+              ]
+            },
+            "description": "Continue the thread saved in `threadId` by \"Send a message (new thread)\". Run that request first.\n\nThe model receives the earlier turns of the thread before the new text (002 FR-016). Everything else is the same as \"Send a message (new thread)\": see its description for the workflow, returns and samples.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"And of Germany?\",\n  \"client_message_id\": \"{{clientMessageId}}\",\n  \"thread_id\": \"{{threadId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 stream, done complete",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"And of Germany?\",\n  \"client_message_id\": \"{{clientMessageId}}\",\n  \"thread_id\": \"{{threadId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/event-stream; charset=utf-8"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-cache, no-transform"
+                },
+                {
+                  "key": "X-Accel-Buffering",
+                  "value": "no"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "event: run_started\ndata: {\"run_id\": \"c1d2e3f4-0000-4000-8000-000000000000\", \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\", \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\", \"assistant_message_id\": \"f9e8d7c6-0000-4000-8000-000000000000\"}\n\nevent: text_delta\ndata: {\"text\": \"Berlin.\"}\n\nevent: done\ndata: {\"status\": \"complete\"}\n\n"
+            },
+            {
+              "name": "404 not_found (thread not found)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"And of Germany?\",\n  \"client_message_id\": \"{{clientMessageId}}\",\n  \"thread_id\": \"{{threadId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"not_found\",\n    \"message\": \"The requested resource was not found.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            },
+            {
+              "name": "409 run_active",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"And of Germany?\",\n  \"client_message_id\": \"{{clientMessageId}}\",\n  \"thread_id\": \"{{threadId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"run_active\",\n    \"message\": \"A reply is already running in this thread. Wait for it to finish or stop it.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Send the same message again (409 duplicate_message)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('Error code is duplicate_message', function () {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('duplicate_message');",
+                  "});",
+                  "",
+                  "pm.test('Details point at the earlier message', function () {",
+                  "    const details = pm.response.json().error.details;",
+                  "    pm.expect(details.thread_id).to.eql(pm.environment.get('threadId'));",
+                  "    pm.expect(details.user_message_id).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/chat/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "stream"
+              ]
+            },
+            "description": "Send the last message again with the same `clientMessageId` (this request has no pre-request script, so the ID is not renewed). Run \"Send a message (new thread)\" first.\n\nOnce the first send's reply has ended, the answer is `409 duplicate_message` with the earlier thread and message IDs in `details`, and nothing new is saved. While that reply is still running, the answer is `409 run_active` instead (002 FR-020, clarified 2026-10-26).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "409 duplicate_message",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"duplicate_message\",\n    \"message\": \"This message was already sent.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"details\": {\n      \"thread_id\": \"a1b2c3d4-0000-4000-8000-000000000000\",\n      \"user_message_id\": \"e5f6a7b8-0000-4000-8000-000000000000\"\n    }\n  }\n}"
+            },
+            {
+              "name": "409 run_active (first reply still running)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"What is the capital of France?\",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"run_active\",\n    \"message\": \"A reply is already running in this thread. Wait for it to finish or stop it.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Send only whitespace (422 validation_error)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Every message needs a new client message ID (a UUID). Re-using one gives 409 duplicate_message.",
+                  "pm.environment.set('clientMessageId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('Error code is validation_error', function () {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('validation_error');",
+                  "});",
+                  "",
+                  "pm.test('The text field is named', function () {",
+                  "    const fieldNames = pm.response.json().error.fields.map(function (item) {",
+                  "        return item.field;",
+                  "    });",
+                  "    pm.expect(fieldNames).to.include('body.text');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/chat/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "stream"
+              ]
+            },
+            "description": "Text that is only whitespace is refused before any stream opens, and nothing is saved (002 FR-011, FR-012). The error lists the field and the rule, never the value sent.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "422 validation_error (whitespace only)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"   \",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"validation_error\",\n    \"message\": \"The request is invalid.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"fields\": [\n      {\n        \"field\": \"body.text\",\n        \"issue\": \"Value error, must contain a character that is not whitespace\"\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "422 validation_error (over 8,000 characters)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/chat/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "stream"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"   \",\n  \"client_message_id\": \"{{clientMessageId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"validation_error\",\n    \"message\": \"The request is invalid.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"fields\": [\n      {\n        \"field\": \"body.text\",\n        \"issue\": \"String should have at most 8000 characters\"\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Stop the current thread's reply",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body says whether a reply was stopped', function () {",
+                  "    pm.expect(pm.response.json().stopped).to.be.a('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/threads/{{threadId}}/stop",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "threads",
+                "{{threadId}}",
+                "stop"
+              ]
+            },
+            "description": "Stop the thread's reply in progress (002 FR-021). Safe to call at any time, also in a race with completion. The path uses `threadId`, saved by \"Send a message (new thread)\". To see it stop something, send a message and run this within a few seconds (with `LLM_PROVIDER=fake` the default reply takes about 7.5 seconds).\n\n**Workflow**\n1. FastAPI checks that the thread ID is a UUID (422 otherwise).\n2. The service checks the thread belongs to the user (404 otherwise), cancels its active run if there is one that is not already finishing, and waits up to 1 second for the run's final save.\n3. Answer `{\"stopped\": true}` when a run was stopped: its stream has sent `done` with status `stopped` (or does so within a second) and the partial text is saved as `stopped`. Answer `{\"stopped\": false}` when there was no run to stop, or it was already finishing; nothing changes then.\n\n**Returns**\n- `200 OK`: `{\"stopped\": true}` or `{\"stopped\": false}`.\n- `404 Not Found`: no such thread for this user.\n- `422 Unprocessable Entity`: the thread ID is not a UUID.\n- `500 Internal Server Error`: an unexpected failure.\n\n**Sample request**\n```\nPOST /api/v1/threads/a1b2c3d4-0000-4000-8000-000000000000/stop HTTP/1.1\nX-Request-ID: manual-check-2\n```\n\n**Sample response (200, a reply was running)**\n```json\n{ \"stopped\": true }\n```\n\n**Sample response (200, nothing was running)**\n```json\n{ \"stopped\": false }\n```\n\n**Sample response (404)**\n```json\n{\n  \"error\": {\n    \"code\": \"not_found\",\n    \"message\": \"The requested resource was not found.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}\n```\n\nContract: `specs/002-model-and-stream/contracts/http-api.md`."
+          },
+          "response": [
+            {
+              "name": "200 stopped true (a reply was running)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/threads/{{threadId}}/stop",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "threads",
+                    "{{threadId}}",
+                    "stop"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"stopped\": true\n}"
+            },
+            {
+              "name": "200 stopped false (nothing was running)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/threads/{{threadId}}/stop",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "threads",
+                    "{{threadId}}",
+                    "stop"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"stopped\": false\n}"
+            },
+            {
+              "name": "404 not_found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/threads/{{threadId}}/stop",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "threads",
+                    "{{threadId}}",
+                    "stop"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"not_found\",\n    \"message\": \"The requested resource was not found.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\"\n  }\n}"
+            },
+            {
+              "name": "422 validation_error (not a UUID)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/threads/not-a-uuid/stop",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "threads",
+                    "not-a-uuid",
+                    "stop"
+                  ]
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"validation_error\",\n    \"message\": \"The request is invalid.\",\n    \"request_id\": \"3f2a9c0e5b1d4e7f8a6b2c9d0e1f2a3b\",\n    \"fields\": [\n      {\n        \"field\": \"path.thread_id\",\n        \"issue\": \"Input should be a valid UUID, invalid character: found `n` at 0\"\n      }\n    ]\n  }\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

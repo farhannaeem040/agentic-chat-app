@@ -1,4 +1,7 @@
-"""Validation and HTTP errors use the error shape and never echo input (FR-012). Contract: http-api.md."""
+"""Validation and HTTP errors use the error shape and never echo input (001 FR-012; 002 FR-012, FR-020).
+
+Contracts: 001 and 002 http-api.md.
+"""
 
 from collections.abc import Iterator
 
@@ -7,6 +10,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from app.core.errors import ApiError, error_body
 from app.main import create_app
 from tests.conftest import make_settings
 
@@ -28,12 +32,26 @@ async def structured_detail() -> None:
     raise HTTPException(status_code=409, detail={"internal": "do not show"})
 
 
+RUN_ACTIVE_MESSAGE = "A reply is already running in this thread. Wait for it to finish or stop it."
+DUPLICATE_DETAILS = {"thread_id": "a1b2c3d4-0000-4000-8000-000000000000", "user_message_id": "e5f6-0000"}
+
+
+async def run_active() -> None:
+    raise ApiError(409, "run_active", RUN_ACTIVE_MESSAGE)
+
+
+async def duplicate() -> None:
+    raise ApiError(409, "duplicate_message", "This message was already sent.", details=DUPLICATE_DETAILS)
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     app = create_app(make_settings(postgres_host="127.0.0.1", postgres_port=1))
     app.add_api_route("/test-validate", accept, methods=["POST"])
     app.add_api_route("/test-bad-request", bad_request, methods=["GET"])
     app.add_api_route("/test-conflict", structured_detail, methods=["GET"])
+    app.add_api_route("/test-run-active", run_active, methods=["GET"])
+    app.add_api_route("/test-duplicate", duplicate, methods=["GET"])
     with TestClient(app) as test_client:
         yield test_client
 
@@ -67,3 +85,34 @@ def test_http_exception_with_structured_detail_gets_a_generic_message(client: Te
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "http_409"
     assert "do not show" not in response.text
+
+
+def test_api_error_uses_the_error_shape_without_details(client: TestClient) -> None:
+    """ApiError answers with its status, code and message, and no details key. Input: ApiError(409, "run_active")."""
+    response = client.get("/test-run-active")
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "error": {
+            "code": "run_active",
+            "message": RUN_ACTIVE_MESSAGE,
+            "request_id": response.headers["x-request-id"],
+        }
+    }
+
+
+def test_api_error_with_details_adds_them(client: TestClient) -> None:
+    """details appear under error.details, exactly as given. Input: ApiError(409, "duplicate_message", details=...)."""
+    response = client.get("/test-duplicate")
+
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["code"] == "duplicate_message"
+    assert error["details"] == DUPLICATE_DETAILS
+
+
+def test_error_body_without_details_is_unchanged() -> None:
+    """error_body() without details has exactly code, message and request_id. Input: error_body("not_found", "x")."""
+    body = error_body("not_found", "x")
+
+    assert set(body["error"]) == {"code", "message", "request_id"}

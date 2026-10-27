@@ -59,7 +59,7 @@ The developer posts a message to `POST /api/v1/chat/stream` and receives one eve
 1. **Given** the `fake` provider, **When** the developer posts a valid message with no thread ID, **Then** the stream sends `run_started`, one or more `text_delta` events whose text joins to the scripted reply, and `done` with status `complete`, in that order.
 2. **Given** a message of more than 8,000 characters, or empty or only whitespace, **When** it is posted, **Then** the request is rejected with a validation error before any stream opens, and nothing is saved.
 3. **Given** a request body larger than 256 KB, **When** it is posted, **Then** it is rejected as too large and nothing is saved.
-4. **Given** a fake script that fails after some chunks, **When** the message is posted, **Then** the stream sends `run_started`, the chunks before the failure, then one `error` event with a category and a user-safe message that includes the request ID, and then ends.
+4. **Given** a fake script that fails after some chunks, **When** the message is posted, **Then** the stream sends `run_started`, the chunks before the failure, then one `error` event with a category, a user-safe message and the request ID, and then ends.
 5. **Given** the provider cannot be reached (for example Ollama is not running), **When** a message is posted, **Then** the stream sends `run_started` and then an `error` event with the model error category, and the backend keeps serving other requests.
 6. **Given** a run that is still producing text after 120 seconds, **When** the limit is reached, **Then** the run is ended, the stream sends an `error` event with the timeout category, and the partial text is kept.
 7. **Given** any stream, **When** it is sent, **Then** its response headers tell intermediaries not to buffer it, and each event is sent as soon as it is produced.
@@ -111,7 +111,7 @@ The developer stops a running reply with `POST /api/v1/threads/{id}/stop`. The s
 - The provider reports a rate limit: the `error` event uses the rate-limit category, distinct from the general model error.
 - The same client message ID arrives while its first run is still active: it is rejected with the same conflict error as any second send during a run, and nothing is saved.
 - The same client message ID is reused for a message in a different thread: still a duplicate (unique per user), so a retried first message cannot create a second thread.
-- A message of exactly 8,000 characters is accepted; 8,001 is rejected. Characters are counted as the user sees them, not as bytes.
+- A message of exactly 8,000 characters is accepted; 8,001 is rejected. Characters are counted as Unicode code points, not as bytes; an emoji built from several code points (for example a family emoji) counts as several.
 - The database becomes unreachable mid-run: the stream sends an `error` event and ends; the backend does not crash, and the restart rule (Story 4, scenario 6) repairs any message left as `streaming`.
 - An unexpected server error during a run: the stream sends an `error` event with the internal category and the request ID; the stack trace is logged with the same request ID and run ID.
 - The caller sends `X-Request-ID`: the same ID appears in the response header, in every log line of the run, and in any `error` event.
@@ -133,9 +133,9 @@ The developer stops a running reply with `POST /api/v1/threads/{id}/stop`. The s
 **Stream endpoint (BE-05)**
 
 - **FR-008**: `POST /api/v1/chat/stream` MUST accept a message text, a client message ID and an optional thread ID, and MUST answer with one event stream per turn. (FR-CHT-002)
-- **FR-009**: The stream MUST use the event names in FR-CHT-003. This feature MUST emit `run_started` (run, thread, user message and assistant message IDs), `text_delta` (a fragment of the answer), `done` (final status: `complete` or `stopped`) and `error` (a category, a user-safe message and the request ID). Every stream MUST end with exactly one `done` or one `error` event. The other event names are reserved for later features. (FR-CHT-003)
+- **FR-009**: The stream MUST use the event names in FR-CHT-003. This feature MUST emit `run_started` (run, thread, user message and assistant message IDs), `text_delta` (a fragment of the answer), `done` (final status: `complete` or `stopped`) and `error` (a category, a user-safe message and the request ID). Every stream that the client reads to the end MUST end with exactly one `done` or one `error` event; a stream the client closes early gets no further events (FR-023). The other event names are reserved for later features. (FR-CHT-003)
 - **FR-010**: The `error` event category MUST come from a fixed list that distinguishes at least a model error, a provider rate limit, a run timeout and an internal error. The message MUST NOT contain provider details, keys or stack traces. (FR-CHT-013, NFR-OBS-007)
-- **FR-011**: Message text MUST be at most 8,000 characters and MUST contain at least one character that is not whitespace. The text is saved as sent, not trimmed. The request body MUST NOT exceed 256 KB. Invalid requests MUST be rejected with the shared error shape before any stream opens and before anything is saved. (FR-CHT-001, NFR-SEC-011)
+- **FR-011**: Message text MUST be at most 8,000 characters, counted as Unicode code points, and MUST contain at least one character that is not whitespace. The text is saved as sent, not trimmed. The request body MUST NOT exceed 256 KB. Invalid requests MUST be rejected with the shared error shape before any stream opens and before anything is saved. (FR-CHT-001, NFR-SEC-011)
 - **FR-012**: Errors found before the stream opens (validation, too large, not-found, run already active, duplicate) MUST be returned as normal HTTP errors in the shared error shape. Errors after the stream opens MUST be sent as an `error` event. (FR-CHT-013, architecture.md section 6)
 - **FR-013**: The stream MUST be sent unbuffered, with headers that stop intermediaries from buffering or caching it. (NFR-DEP-004)
 - **FR-014**: `run_started` MUST be sent within 500 ms (p95) of receiving the request, and the backend MUST add no more than 150 ms (p95) between receiving a model chunk and sending the matching `text_delta`. (NFR-PRF-001, NFR-PRF-002)
@@ -178,7 +178,7 @@ Tables from feature 001 ([data-model](../001-backend-base/data-model.md)); this 
 
 - **SC-001**: Switching between `fake` and `ollama` (and to `openai` or `anthropic` when a key is set) takes one `.env` change and a restart, with 0 code changes.
 - **SC-002**: With `fake`, a `curl` call shows `run_started`, `text_delta` events and `done` in that order, and the first event arrives within 500 ms in 95% of 100 test sends.
-- **SC-003**: In 100% of automated stream tests, every stream ends with exactly one `done` or one `error` event.
+- **SC-003**: In 100% of automated stream tests that read the stream to the end, every stream ends with exactly one `done` or one `error` event.
 - **SC-004**: After a completed stream, the thread and both messages are in the database in 100% of cases; sending the same client message ID 10 times leaves exactly one user message.
 - **SC-005**: Stop ends the stream within 1 second, and the saved text equals the text the caller received before the stop.
 - **SC-006**: A second send to a running thread is rejected in 100% of attempts, and the first run still completes normally.

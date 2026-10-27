@@ -14,7 +14,8 @@ The run's lines are written from the run's background task. That task starts wit
 |--------|-------|-----------|--------|
 | `app.startup` | INFO | `model provider` | `provider`, `main_model`, `small_model`, `base_url` (null when none) |
 | `app.startup` | WARNING | `third-party tracing is on: traces may hold message text. Development only.` | none |
-| `app.startup` | INFO | `interrupted runs repaired` | `count` (0 when nothing needed repair) |
+| `app.startup` | INFO | `interrupted runs repaired` | `count` (0 when nothing needed repair). Written by `__main__.run()` after the migrations, before the server starts |
+| `app.startup` | ERROR | `interrupted runs repair failed` | `exception` (masked). The process then exits with code 1, as after a failed migration |
 
 ## Run lines, logger `app.run`
 

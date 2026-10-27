@@ -4,7 +4,7 @@ The keys, defaults and rules are defined in specs/001-backend-base/contracts/con
 """
 
 import sys
-from typing import Any, Literal, get_args
+from typing import Any, Literal, get_args, get_origin
 from urllib.parse import urlsplit
 
 from annotated_types import Ge, Le
@@ -17,6 +17,9 @@ APP_VERSION = "0.1.0"
 
 ORIGIN_RULE = "must be an http or https origin with no path"
 DEBUG_RULE = "DEBUG is not allowed when APP_ENV is production"
+URL_RULE = "must be an http or https URL"
+TRACING_RULE = "tracing is not allowed when APP_ENV is production"
+TRACING_KEY_RULE = "missing (needed when LANGSMITH_TRACING=true)"
 
 
 # Like IOptions<T> bound from configuration, with DataAnnotations-style validation.
@@ -34,6 +37,11 @@ class Settings(BaseSettings):
     app_origin: str = "http://localhost:8090"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_retention_days: int = Field(default=14, ge=1, le=365)
+    # 002: which entry of backend/config/models.yaml to use (contracts/model-config.md).
+    llm_provider: Literal["fake", "ollama", "openai", "anthropic"] = "ollama"
+    ollama_base_url: str | None = None  # overrides the base_url in models.yaml when set
+    langsmith_tracing: bool = False  # third-party tracing; allowed in development only (002 FR-006)
+    langsmith_api_key: SecretStr | None = None
 
     # A validator is like a custom DataAnnotations attribute; "before" runs on the raw input.
     @field_validator("postgres_db", "postgres_user", "postgres_password", mode="before")
@@ -53,6 +61,36 @@ class Settings(BaseSettings):
     def upper_case_log_level(cls, value: Any) -> Any:
         """Accept the log level in any letter case. Input: for example "debug". Output: "DEBUG"."""
         return value.upper() if isinstance(value, str) else value  # "debug" -> "DEBUG"; a non-string is left as is
+
+    @field_validator("llm_provider", mode="before")
+    @classmethod
+    def lower_case_provider(cls, value: Any) -> Any:
+        """Accept the provider name in any letter case. Input: for example "Ollama". Output: "ollama"."""
+        if isinstance(value, str):
+            return value.lower()  # "Ollama" -> "ollama"
+        return value  # a non-string is left as is and fails the Literal check
+
+    @field_validator("ollama_base_url", "langsmith_api_key", mode="before")
+    @classmethod
+    def empty_counts_as_not_set(cls, value: Any) -> Any:
+        """Treat OLLAMA_BASE_URL= (and LANGSMITH_API_KEY=) as not set. Input: for example "". Output: None."""
+        if value == "":  # OLLAMA_BASE_URL= with nothing after the equals sign
+            return None  # use the value from models.yaml instead
+        return value  # "http://localhost:11434"
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def http_url(cls, value: str | None) -> str | None:
+        """Allow only an http or https URL with a host. Input: for example "http://localhost:11434". Output: the same.
+
+        "ftp://localhost" raises the "url" error, reported as "OLLAMA_BASE_URL: must be an http or https URL".
+        """
+        if value is None:  # not set: models.yaml decides
+            return None
+        parts = urlsplit(value)  # parts.scheme = "http", parts.hostname = "localhost"
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise PydanticCustomError("url", URL_RULE)
+        return value
 
     @field_validator("app_origin")
     @classmethod
@@ -77,6 +115,21 @@ class Settings(BaseSettings):
         """
         if self.log_level == "DEBUG" and self.app_env == "production":  # DEBUG would log message text in production
             raise PydanticCustomError("debug_in_production", DEBUG_RULE)  # "LOG_LEVEL: DEBUG is not allowed ..."
+        return self
+
+    @model_validator(mode="after")
+    def tracing_only_in_development(self) -> "Settings":
+        """Refuse third-party tracing outside development, and tracing without its key (002 FR-006).
+
+        Input: the settings after every field is valid. Output: the same settings. langsmith_tracing=True with
+        app_env="production" raises "tracing_in_production"; with no LANGSMITH_API_KEY it raises "tracing_key_missing".
+        """
+        if not self.langsmith_tracing:  # the default: nothing to check
+            return self
+        if self.app_env == "production":  # traces may hold message text, so never in production
+            raise PydanticCustomError("tracing_in_production", TRACING_RULE)
+        if self.langsmith_api_key is None:  # tracing on, but nowhere to send the traces
+            raise PydanticCustomError("tracing_key_missing", TRACING_KEY_RULE)
         return self
 
     @property
@@ -134,7 +187,7 @@ def load_settings() -> Settings:
     try:
         return Settings()  # type: ignore[call-arg]  # required values come from the environment
     except ValidationError as error:  # error.errors() = [{"type": "missing", "loc": ("postgres_db",), ...}]
-        print("Configuration error. Fix these environment variables (see .env.example):", file=sys.stderr)
+        print("Configuration error. Fix these environment variables (see .env):", file=sys.stderr)
         for detail in error.errors():  # detail = {"type": "missing", "loc": ("postgres_db",), ...}
             print(f"  {_describe(detail)}", file=sys.stderr)  # "  POSTGRES_DB: missing"
         raise SystemExit(1) from None  # exit code 1, without the Pydantic traceback (it could hold the value)
@@ -146,8 +199,13 @@ def _describe(detail: ErrorDetails) -> str:
     Input: one Pydantic error, for example {"type": "missing", "loc": ("postgres_db",)}.
     Output: for example "POSTGRES_DB: missing".
     """
-    if detail["type"] == "debug_in_production":  # the model-level rule has no field in "loc"
+    # The model-level rules have no field in "loc", so each names its key here.
+    if detail["type"] == "debug_in_production":
         return f"LOG_LEVEL: {DEBUG_RULE}"  # "LOG_LEVEL: DEBUG is not allowed when APP_ENV is production"
+    if detail["type"] == "tracing_in_production":
+        return f"LANGSMITH_TRACING: {TRACING_RULE}"  # "LANGSMITH_TRACING: tracing is not allowed when ..."
+    if detail["type"] == "tracing_key_missing":
+        return f"LANGSMITH_API_KEY: {TRACING_KEY_RULE}"  # "LANGSMITH_API_KEY: missing (needed when ...)"
     field = str(detail["loc"][0])  # field = "postgres_db"
     return f"{field.upper()}: {_rule_for(field, detail['type'])}"  # "POSTGRES_DB: missing"
 
@@ -161,8 +219,11 @@ def _rule_for(field: str, error_type: str) -> str:
         return "missing"
     if error_type == "origin":  # raised by origin_without_path
         return ORIGIN_RULE  # "must be an http or https origin with no path"
-    allowed = get_args(Settings.model_fields[field].annotation)  # the values of a Literal[...], else empty
-    if allowed:  # allowed = ("development", "production") for app_env
+    if error_type == "url":  # raised by http_url
+        return URL_RULE  # "must be an http or https URL"
+    annotation = Settings.model_fields[field].annotation  # for example Literal["development", "production"]
+    if get_origin(annotation) is Literal:  # only a Literal lists its allowed values; str | None does not
+        allowed = get_args(annotation)  # allowed = ("development", "production") for app_env
         return f"must be one of {', '.join(allowed)}"  # "must be one of development, production"
     metadata = Settings.model_fields[field].metadata  # metadata = [Ge(ge=1), Le(le=65535)] for postgres_port
     low = next((item.ge for item in metadata if isinstance(item, Ge)), None)  # low = 1

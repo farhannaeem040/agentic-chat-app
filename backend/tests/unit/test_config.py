@@ -1,6 +1,6 @@
-"""Configuration from environment variables (FR-001, FR-007, FR-011, FR-015).
+"""Configuration from environment variables (001: FR-001, FR-007, FR-011, FR-015; 002: FR-001 to FR-003, FR-006).
 
-Contract: specs/001-backend-base/contracts/configuration.md.
+Contracts: specs/001-backend-base/contracts/configuration.md and specs/002-model-and-stream/contracts/configuration.md.
 """
 
 import pytest
@@ -19,6 +19,10 @@ ALL_KEYS = [
     "APP_ORIGIN",
     "LOG_LEVEL",
     "LOG_RETENTION_DAYS",
+    "LLM_PROVIDER",
+    "OLLAMA_BASE_URL",
+    "LANGSMITH_TRACING",
+    "LANGSMITH_API_KEY",
 ]
 REQUIRED = {"POSTGRES_DB": "chatapp", "POSTGRES_USER": "chatapp", "POSTGRES_PASSWORD": TEST_PASSWORD}
 
@@ -37,7 +41,7 @@ def load_and_capture_error(capsys: pytest.CaptureFixture[str]) -> str:
         load_settings()
     assert exit_info.value.code == 1
     error = capsys.readouterr().err
-    assert error.startswith("Configuration error. Fix these environment variables (see .env.example):")
+    assert error.startswith("Configuration error. Fix these environment variables (see .env):")
     assert TEST_PASSWORD not in error
     return error
 
@@ -132,3 +136,93 @@ def test_secret_values_lists_the_password() -> None:
 
     assert settings.secret_values() == [TEST_PASSWORD]
     assert TEST_PASSWORD not in repr(settings)
+
+
+def test_llm_provider_defaults_to_ollama() -> None:
+    """With no LLM_PROVIDER the backend uses Ollama (FR-001). Input: LLM_PROVIDER unset."""
+    assert load_settings().llm_provider == "ollama"
+
+
+@pytest.mark.parametrize(("value", "expected"), [("FAKE", "fake"), ("Ollama", "ollama"), ("openai", "openai")])
+def test_llm_provider_is_accepted_in_any_letter_case(
+    monkeypatch: pytest.MonkeyPatch, value: str, expected: str
+) -> None:
+    """LLM_PROVIDER is case-insensitive and stored lower-case. Input: for example LLM_PROVIDER=FAKE."""
+    monkeypatch.setenv("LLM_PROVIDER", value)
+
+    assert load_settings().llm_provider == expected
+
+
+def test_unknown_llm_provider_lists_the_allowed_values(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An unknown provider names the key and the four allowed values (FR-003). Input: LLM_PROVIDER=gemini."""
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+
+    error = load_and_capture_error(capsys)
+
+    assert "  LLM_PROVIDER: must be one of fake, ollama, openai, anthropic" in error
+    assert "gemini" not in error
+
+
+def test_tracing_is_refused_in_production(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Tracing may only be on in development (FR-006). Input: LANGSMITH_TRACING=true, APP_ENV=production."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "lsv2-example-key")
+    monkeypatch.setenv("APP_ENV", "production")
+
+    error = load_and_capture_error(capsys)
+
+    assert "  LANGSMITH_TRACING: tracing is not allowed when APP_ENV is production" in error
+    assert "lsv2-example-key" not in error
+
+
+def test_tracing_needs_its_api_key(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Tracing on without a key is refused (FR-006). Input: LANGSMITH_TRACING=true, LANGSMITH_API_KEY empty."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "")
+    monkeypatch.setenv("APP_ENV", "development")
+
+    assert "  LANGSMITH_API_KEY: missing (needed when LANGSMITH_TRACING=true)" in load_and_capture_error(capsys)
+
+
+def test_tracing_is_allowed_in_development_and_its_key_is_a_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    """In development tracing can be on, and the key is masked like the password. Input: tracing on with a key."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "lsv2-example-key")
+    monkeypatch.setenv("APP_ENV", "development")
+
+    settings = load_settings()
+
+    assert settings.langsmith_tracing is True
+    assert "lsv2-example-key" in settings.secret_values()
+    assert "lsv2-example-key" not in repr(settings)
+
+
+def test_tracing_is_off_by_default() -> None:
+    """Tracing is off unless switched on (FR-006). Input: LANGSMITH_TRACING unset."""
+    settings = load_settings()
+
+    assert settings.langsmith_tracing is False
+    assert settings.langsmith_api_key is None
+
+
+def test_empty_ollama_base_url_means_use_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """OLLAMA_BASE_URL= (empty) counts as not set, so models.yaml decides (FR-002). Input: OLLAMA_BASE_URL=""."""
+    monkeypatch.setenv("OLLAMA_BASE_URL", "")
+
+    assert load_settings().ollama_base_url is None
+
+
+def test_ollama_base_url_is_kept_as_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An http URL is accepted unchanged (FR-002). Input: OLLAMA_BASE_URL=http://localhost:11434."""
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434")
+
+    assert load_settings().ollama_base_url == "http://localhost:11434"
+
+
+def test_ollama_base_url_must_be_http(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """A non-http OLLAMA_BASE_URL is refused (FR-002). Input: OLLAMA_BASE_URL=ftp://localhost."""
+    monkeypatch.setenv("OLLAMA_BASE_URL", "ftp://localhost")
+
+    assert "  OLLAMA_BASE_URL: must be an http or https URL" in load_and_capture_error(capsys)

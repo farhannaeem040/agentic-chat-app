@@ -12,6 +12,9 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# SIM108 asks to turn if/else blocks into one-line conditional expressions; the owner prefers readability over
+# fewer lines (002 plan, Coding Rules), so an explicit if/else is allowed.
+ignore = ["SIM108"]
 
 [tool.mypy]
 python_version = "3.12"

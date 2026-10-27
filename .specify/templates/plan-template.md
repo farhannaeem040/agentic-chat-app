@@ -42,6 +42,8 @@
 
 [Gates determined based on constitution file]
 
+Always include Principle X: if the feature adds, removes or changes an API route, the plan lists the Postman collection update (`postman/`) under the documents to update.
+
 ## Project Structure
 
 ### Documentation (this feature)

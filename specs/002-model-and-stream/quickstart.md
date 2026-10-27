@@ -4,7 +4,7 @@ How to run the feature and check each user story by hand. The automated tests co
 
 ## Prerequisites
 
-- Docker Desktop running, and `.env` copied from `.env.example` (feature 001).
+- Docker Desktop running, and a local `.env` with the keys in [001](../001-backend-base/contracts/configuration.md) and [002](contracts/configuration.md) `configuration.md` (git-ignored, never committed).
 - For the Ollama checks: Ollama installed on this PC and the model pulled once: `ollama pull qwen3.5:4b`. Ollama listens on port 11434, and the container reaches it at `host.docker.internal`.
 - `curl.exe` (built into Windows 10 and 11). Use `curl.exe`, not `curl`, which in PowerShell is an alias for `Invoke-WebRequest`.
 
@@ -43,7 +43,7 @@ curl.exe -N http://localhost:8090/api/v1/chat/stream `
   -d '{\"text\": \"Hello\", \"client_message_id\": \"7b0c2f4e-1d3a-4c5b-9e8f-0a1b2c3d4e5f\"}'
 ```
 
-Expected: `event: run_started` at once, then about 60 `event: text_delta` lines arriving one word every 0.1 s, then `event: done` with `{"status": "complete"}` (SC-002). `-N` turns off curl's own buffering, so you see each event as it arrives.
+Expected: `event: run_started` at once, then 75 `event: text_delta` lines arriving one word every 0.1 s (about 7.5 seconds), then `event: done` with `{"status": "complete"}` (SC-002). `-N` turns off curl's own buffering, so you see each event as it arrives.
 
 More checks:
 - **New thread each time**: repeat with a new `client_message_id` (any new UUID, for example from `[guid]::NewGuid()` in PowerShell). Each `run_started` shows a new `thread_id`.
@@ -71,7 +71,7 @@ Expected after a completed stream: the user message (`complete`) and the assista
 
 Open two PowerShell windows.
 
-1. **Stop**: in window 1 start a fake stream (about 6 seconds). In window 2, within those 6 seconds:
+1. **Stop**: in window 1 start a fake stream (about 7.5 seconds). In window 2, within those seconds:
    ```powershell
    curl.exe -X POST http://localhost:8090/api/v1/threads/<thread_id>/stop
    ```

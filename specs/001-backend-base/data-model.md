@@ -102,6 +102,7 @@ streaming ──> complete
 | Deleting a thread deletes its messages | FR-025 |
 | A message with a non-existent thread is rejected | FR-025 |
 | Same `client_message_id` twice in one thread is rejected; same ID in two threads is allowed | FR-025 |
+| *Changed by feature 002:* revision 0002 makes the client message ID unique per owner, so the same ID in two threads of one user is now rejected ([002 data-model](../002-model-and-stream/data-model.md)) | 002 FR-020 |
 | A thread without an owner or with an unknown owner is rejected | FR-026 |
 | `DEV` and `dev` cannot both exist as login identifiers | FR-026 |
 | Invalid `role`, `status` or `title_source` values are rejected | Data integrity |

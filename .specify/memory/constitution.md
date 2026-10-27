@@ -1,3 +1,16 @@
+<!--
+Sync Impact Report
+- Version: 1.1.0 -> 1.2.0 (MINOR: one principle added)
+- Added: X. Documented API Routes. It writes down the route-docstring rule that features 001 and 002 already
+  followed as an owner instruction (002 spec FR-027, "Principle X ... pending"), and adds the owner's new rule that
+  the Postman collection in postman/ is kept in step with every route change.
+- Changed principles: none. Removed: none.
+- Requirements: SRS NFR-MNT-009 added (Postman collection), and listed under "All" in the milestone traceability.
+- Templates: .specify/templates/tasks-template.md (Polish task "Postman collection updated"), plan-template.md
+  (Constitution Check reminder). spec-template.md and checklist-template.md need no change.
+- Runtime guidance: CLAUDE.md, .claude/skills/project-context/SKILL.md, README.md, docs/roadmap.md updated.
+- Follow-up: none.
+-->
 # Agentic Chat Assistant Constitution
 
 ## Core Principles
@@ -35,9 +48,10 @@ automated tests for every resource type and admin route.
 *Rationale:* conversations are private, including from Admins. (NFR-SEC-008, NFR-SEC-009, BR-003)
 
 ### V. No Secrets in Code, Images or Git
-Configuration MUST come from environment variables only. `.env` is git-ignored, and `.env.example`
-MUST list every key. Images MUST build without secrets, and API keys MUST never reach the browser.
-*Rationale:* a leaked key costs money and trust, and a full `.env.example` makes setup repeatable.
+Configuration MUST come from environment variables only, kept locally in `.env`, which is git-ignored and
+never committed. There is no committed template; every key, its default and its rule are documented in the
+features' `contracts/configuration.md`. Images MUST build without secrets, and API keys MUST never reach the browser.
+*Rationale:* a leaked key costs money and trust; one local `.env` avoids keeping a second copy of the keys in step.
 (NFR-SEC-012, NFR-DEP-008, NFR-DEP-009)
 
 ### VI. Single Source of Truth
@@ -69,6 +83,17 @@ returns and full type hints (Python) or strict types (TypeScript). A plan that a
 justify it.
 *Rationale:* the owner reads and maintains everything the agent writes. (NFR-MNT-006, NFR-MNT-007)
 
+### X. Documented API Routes
+Every route handler MUST have a docstring with the requirement IDs it delivers, a numbered Workflow,
+every Returns status, a sample request, and sample responses for success and error. For a streaming
+route the sample success response MUST show the event lines.
+Every change that adds, removes or changes an API route (path, method, request, response, error code
+or event) MUST update the Postman collection in `postman/` in the same feature, including the
+description, saved examples and tests. A feature is not done until the collection matches the code.
+The collection and its environment MUST NOT contain passwords, API keys or tokens.
+*Rationale:* the owner can read what a route does in the code, and try every route at once in
+Postman, with examples that match the code. (NFR-MNT-009)
+
 ## Technology
 
 - Front end: Angular single-page app (CON-001).
@@ -89,4 +114,12 @@ justify it.
 - Every plan MUST pass the Constitution Check in `plan-template.md`. Any violation MUST be justified
   in the plan's Complexity Tracking table, or the plan is changed.
 
-**Version**: 1.0.0 | **Ratified**: 2026-10-21 | **Last Amended**: 2026-10-21
+**Version**: 1.2.0 | **Ratified**: 2026-10-21 | **Last Amended**: 2026-10-27
+
+**Amendment 1.1.0 (2026-10-27, approved by the owner)**: Principle V no longer requires a committed `.env.example`;
+configuration lives only in the local, git-ignored `.env`, and the keys are documented in `contracts/configuration.md`.
+Affects Principle V and SRS NFR-SEC-012, NFR-DEP-008 and NFR-DEP-010.
+
+**Amendment 1.2.0 (2026-10-27, approved by the owner)**: Principle X added. It records the route-docstring rule
+already in use since feature 001, and requires the Postman collection in `postman/` to be updated with every route
+change in the same feature. Affects Principle X (new) and SRS NFR-MNT-009 (new).

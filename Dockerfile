@@ -10,8 +10,6 @@ COPY backend/requirements.txt backend/requirements-dev.txt ./
 RUN pip install --no-cache-dir -r requirements-dev.txt
 
 COPY backend/ /app/
-# Read by a test that checks every setting is documented. Holds no secrets.
-COPY .env.example /app/.env.example
 
 RUN useradd --create-home app && mkdir -p /app/logs && chown app:app /app/logs
 USER app

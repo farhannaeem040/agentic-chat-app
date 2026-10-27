@@ -14,7 +14,8 @@ from app.core.logging import JsonFormatter
 TEST_PASSWORD = "test-password-123"
 
 # Every field, so values from the container's environment can never leak into a unit test.
-# Defaults match specs/001-backend-base/contracts/configuration.md.
+# Defaults match the 001 and 002 contracts/configuration.md, except llm_provider: tests always use the
+# scripted fake model, so no test needs a key, a network or a real model (Principle II).
 BASE_VALUES: dict[str, Any] = {
     "postgres_db": "chatapp",
     "postgres_user": "chatapp",
@@ -26,6 +27,10 @@ BASE_VALUES: dict[str, Any] = {
     "app_origin": "http://localhost:8090",
     "log_level": "INFO",
     "log_retention_days": 14,
+    "llm_provider": "fake",
+    "ollama_base_url": None,
+    "langsmith_tracing": False,
+    "langsmith_api_key": None,
 }
 
 
@@ -70,3 +75,9 @@ def log_lines() -> Iterator[LogLines]:
 
     root.handlers = old_handlers
     root.setLevel(old_level)
+
+
+# Async tests (@pytest.mark.anyio) run on asyncio only. Like an `async Task` xUnit test.
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"

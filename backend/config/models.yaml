@@ -1,0 +1,53 @@
+# Model providers (specs/002-model-and-stream/contracts/model-config.md).
+# LLM_PROVIDER in .env picks one entry. Edit this file, then: docker compose restart app (no rebuild needed).
+# Prices are US dollars per million tokens (used from BE-18). context_window and output_limit are tokens.
+# main is the chat model; small is for side tasks such as titles (BE-19) and compaction (MS4).
+providers:
+  ollama:
+    main: qwen3.5:4b
+    small: qwen3.5:4b
+    # Ollama on this PC, reached from inside Docker. OLLAMA_BASE_URL in .env overrides it.
+    base_url: http://host.docker.internal:11434
+    # A safe start for a 4B model on a laptop; raise it if the machine has the memory. Sent to Ollama as num_ctx.
+    context_window: 8192
+    output_limit: 2048
+    price_per_million_input_tokens: 0
+    price_per_million_output_tokens: 0
+    # false: thinking is turned off, so the answer starts streaming at once (spec, Assumptions).
+    reasoning: false
+
+  # Looked up on 2026-10-26 from developers.openai.com (pricing and model pages); checked in BE-09.
+  openai:
+    api_key_env: OPENAI_API_KEY
+    main: gpt-6.1-sol
+    small: gpt-6-luna
+    # Both models: 1,050,000 tokens in total, of which at most 922,000 input. The input limit is what counts here.
+    context_window: 922000
+    output_limit: 2048
+    # Standard rates for prompts up to 272K input tokens (main). Longer prompts cost more; see the pricing page.
+    price_per_million_input_tokens: 2.00
+    price_per_million_output_tokens: 10.00
+    # Both models support reasoning effort; whether summaries reach us through LangChain is checked in BE-09 (ASM-001).
+    reasoning: true
+
+  # Looked up on 2026-10-26 from Anthropic's model reference (claude-api skill, cached 2026-10-06); checked in BE-09.
+  anthropic:
+    api_key_env: ANTHROPIC_API_KEY
+    main: claude-opus-5-5
+    small: claude-haiku-5-5
+    context_window: 1000000
+    # Thinking is always on for claude-opus-5-5 and counts toward this limit; BE-09 checks 2048 is enough for a chat answer.
+    output_limit: 2048
+    price_per_million_input_tokens: 4.00
+    price_per_million_output_tokens: 20.00
+    # Thinking is always on; readable summaries need display "summarized" (BE-17, ASM-001).
+    reasoning: true
+
+  fake:
+    main: fake-scripted
+    small: fake-scripted
+    context_window: 32000
+    output_limit: 2048
+    price_per_million_input_tokens: 0
+    price_per_million_output_tokens: 0
+    reasoning: false

@@ -179,7 +179,7 @@ Local deployment with Docker Compose (two containers: the application, which ser
 | FR-AGT-004 | The v1 tools shall be `current_time` and `calculator`. No tool shall access the network. | Must | MS3 |
 | FR-AGT-005 | The system shall build the system prompt from a versioned file with the current date, the user's display name and the thread summary, and shall record the prompt version on each assistant message. | Must | MS3 |
 | FR-AGT-006 | The system shall read model names, context windows, output limits and prices from configuration, with a `main` and a `small` role. | Must | MS1 |
-| FR-AGT-007 | The system shall choose the model provider and model by configuration (`LLM_PROVIDER`), through LangChain chat models. v1 shall support `openai`, `anthropic`, `ollama` and `fake`, and any other provider with a LangChain integration shall be addable by installing its package and adding a configuration entry. Each provider entry shall define the model names for the `main` and `small` roles, API key variable, optional base URL, context window, output limit, prices, and whether it returns reasoning. Changing provider shall need no code change. | Must | MS1 |
+| FR-AGT-007 | The system shall choose the model provider and model by configuration (`LLM_PROVIDER`), through LangChain chat models. v1 shall support `openai`, `anthropic`, `ollama` and `fake`, and any other provider with a LangChain integration shall be addable by installing its package, adding a configuration entry and adding one case to the single model-access module (owner decision 2026-10-26, feature 002). Each provider entry shall define the model names for the `main` and `small` roles, API key variable, optional base URL, context window, output limit, prices, and whether it returns reasoning. Changing provider shall need no code change. | Must | MS1 |
 | FR-AGT-008 | The system shall allow independent tool calls from one model response to run in parallel. | Could | MS3 |
 | FR-AGT-009 | The `fake` provider shall stream scripted thinking, tool calls and text with no external calls, so the application and its tests run with no model, no key and no cost. Side tasks (title, compaction summary) shall use structured output on every provider that supports it. | Must | MS1 |
 
@@ -240,7 +240,7 @@ Local deployment with Docker Compose (two containers: the application, which ser
 | NFR-SEC-009 | Every admin endpoint shall check the Admin role on the server. | Must | MS2 |
 | NFR-SEC-010 | Rendered content shall be sanitized, raw HTML shall not be rendered, and external links shall use `rel="noopener noreferrer"`. | Must | MS1 |
 | NFR-SEC-011 | Input limits shall apply: message 8,000 characters, request body 256 KB. | Must | MS1 |
-| NFR-SEC-012 | Secrets shall come from environment variables only. `.env` shall be git-ignored, an `.env.example` shall be provided, and model provider API keys shall never reach the browser or logs. | Must | MS1 |
+| NFR-SEC-012 | Secrets shall come from environment variables only. `.env` shall be git-ignored and never committed (no committed template; constitution v1.1.0), and model provider API keys shall never reach the browser or logs. | Must | MS1 |
 | NFR-SEC-013 | Tool results shall be treated as data, not instructions, and v1 tools shall have no network access. | Must | MS3 |
 | NFR-SEC-014 | The backend shall send security headers: Content-Security-Policy, X-Content-Type-Options, frame-ancestors none, and Referrer-Policy. | Should | MS1 |
 | NFR-SEC-015 | Dependency vulnerability scanning shall run in CI. | Should | MS1 |
@@ -317,6 +317,7 @@ Targets apply at the load in ASM-002 on a developer-class machine, excluding mod
 | NFR-MNT-005 | Significant design choices shall be recorded in the architecture document (docs/architecture.md). | Should | All |
 | NFR-MNT-006 | Code and architecture shall be as simple as possible: no layer, pattern or abstraction without a present need, small functions, clear names, early returns, and type hints (Python) or strict types (TypeScript) everywhere. A plan that adds structure shall justify it. | Must | All |
 | NFR-MNT-007 | Modern language features that shorten code without hiding intent shall be preferred (for example comprehensions, dataclasses or Pydantic models, `match`, f-strings, async/await, Angular signals and built-in control flow). Clever one-liners, metaprogramming and deep nesting shall not be used. The code shall stay readable to a developer with a C# background. | Must | All |
+| NFR-MNT-009 | Every change that adds, removes or changes an API route (path, method, request, response, error code or event) shall update the Postman collection in `postman/` in the same feature, including the description, saved examples and tests. A feature is not done until the collection matches the code. The collection and its environment shall contain no secrets. | Must | All |
 
 ### 4.9 Logging and Observability (OBS)
 
@@ -373,9 +374,9 @@ The design is in [architecture.md](architecture.md), section "Deployment". A rev
 | NFR-DEP-005 | Services shall start in dependency order using health checks (database, then application). | Must | MS1 |
 | NFR-DEP-006 | The backend container shall apply pending database migrations on start, repeatably and without data loss. | Must | MS1 |
 | NFR-DEP-007 | Database data shall persist in a named volume across restarts and rebuilds. | Must | MS1 |
-| NFR-DEP-008 | All configuration shall come from environment variables. `.env.example` shall list every key. Startup shall fail with a clear message when a required value is missing. | Must | MS1 |
+| NFR-DEP-008 | All configuration shall come from environment variables, kept locally in `.env`. Every key shall be documented in the features' `contracts/configuration.md`. Startup shall fail with a clear message when a required value is missing. | Must | MS1 |
 | NFR-DEP-009 | Backend and frontend images shall build without secrets and shall not contain `.env` or API keys. Backend containers shall run as a non-root user. | Must | MS1 |
-| NFR-DEP-010 | `.env.example` shall list the provider configuration keys with a working default, and the application shall start and report a clear message if the selected provider cannot be reached or its key is missing. | Must | MS1 |
+| NFR-DEP-010 | The provider configuration keys shall be documented with a working default, and the application shall start and report a clear message if the selected provider cannot be reached or its key is missing. | Must | MS1 |
 | NFR-DEP-011 | A development override shall provide hot reload for both applications and shall publish extra ports on loopback only. | Should | MS1 |
 | NFR-DEP-012 | Container logs shall be rotated (10 MB x 5 files per service) and a documented command shall create the first administrator. | Must | MS1 |
 
@@ -470,7 +471,7 @@ Phase level. Small milestones are in [roadmap.md](roadmap.md).
 | MS2 | FR-ADM-001 to 013; FR-AUT-001 to 007; FR-THR-001 to 005, 007, 008; FR-UIX-002 to 004, 007; NFR-ACC-004; NFR-PRF-003, 004; NFR-PRV-001, 003, 004; NFR-SEC-001 to 004, 006 to 009 |
 | MS3 | FR-ADM-014; FR-AGT-001 to 005, 008; FR-CHT-005, 006; FR-THK-001 to 007; FR-THR-006; FR-USG-001 to 006; NFR-OBS-008, 009; NFR-REL-003; NFR-SEC-013 |
 | MS4 | FR-CMP-001 to 009; NFR-PRF-006; NFR-REL-007 |
-| All | NFR-ACC-001, 002; NFR-MNT-001, 005 to 007. These apply to every milestone and are checked in each one. |
+| All | NFR-ACC-001, 002; NFR-MNT-001, 005 to 007, 009. These apply to every milestone and are checked in each one. |
 
 MS1 by small milestone:
 

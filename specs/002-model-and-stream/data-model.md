@@ -82,7 +82,7 @@ One assistant reply in progress. Held in `_active_runs` in `app/services/runs.py
 |-------|------|---------|
 | `run_id` | UUID | New for each run. Sent in `run_started` and on every run log line |
 | `thread_id`, `user_id` | UUID | The thread and its owner |
-| `user_message_id`, `assistant_message_id` | UUID | The two rows saved before the stream opened |
+| `user_message_id`, `assistant_message_id` | UUID | The two rows saved before the stream opened. Their IDs are generated in Python (`uuid4()`) when the run is created, before the save, and passed to `add_turn`, the same way a new thread's ID is chosen first (research R5) |
 | `model_name` | str | For logs |
 | `events` | `asyncio.Queue` | Events for the HTTP response, in order |
 | `task` | `asyncio.Task` | The background task that runs the model and saves the text |
@@ -107,12 +107,16 @@ Each takes `session` first and, for user data, `user_id` second, and filters by 
 |----------|------|
 | `list_thread_messages(session, user_id, thread_id) -> list[Message]` | All messages of the thread, `ORDER BY seq` |
 | `find_user_message(session, user_id, client_message_id) -> Message \| None` | The user's message with that client message ID, in any thread |
-| `add_turn(session, user_id, thread_id, text, client_message_id, model, prompt_version) -> tuple[Message, Message]` | Adds the user message, flushes it (so it gets the lower `seq`), then adds the assistant message (`streaming`). Raises `DuplicateClientMessageError` when the unique constraint `uq_messages_owner_client_message_id` fails |
+| `add_turn(session, user_id, thread_id, user_message_id, assistant_message_id, text, client_message_id, model, prompt_version) -> tuple[Message, Message]` | Adds the user message with the given `user_message_id`, flushes it (so it gets the lower `seq`), then adds the assistant message (`streaming`) with the given `assistant_message_id`. Raises `DuplicateClientMessageError` when the unique constraint `uq_messages_owner_client_message_id` fails |
 | `save_assistant_text(session, user_id, message_id, text) -> None` | Updates the text of a `streaming` message |
 | `finish_assistant_message(session, user_id, message_id, text, status) -> None` | Saves the final text and status, only while the status is still `streaming` |
-| `mark_interrupted_messages(session) -> int` | Sets every `streaming` message to `error` and returns how many. **Not user-scoped**: an operational startup repair across all users (Constitution Check, exception 2) |
-
 `DuplicateClientMessageError` is defined in `app/db/messages.py`, so `services/` never imports SQLAlchemy to recognise an `IntegrityError` (001 layer rules).
+
+`app/db/repair.py` (synchronous, like `app/db/migrate.py`; called by `__main__.run()` right after `run_migrations`, research R9):
+
+| Function | Does |
+|----------|------|
+| `repair_interrupted_messages(settings) -> int` | Opens a short-lived engine (`NullPool`), sets every `streaming` message to `error` in one transaction, keeps the text, and returns how many rows changed. **Not user-scoped**: an operational startup repair across all users (Constitution Check, exception 2) |
 
 ## Model input (built per turn, not saved)
 

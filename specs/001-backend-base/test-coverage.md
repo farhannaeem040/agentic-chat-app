@@ -7,7 +7,7 @@ Run the automated tests with `docker compose run --rm app pytest`.
 | FR | Automated tests (file :: test) | Manual check |
 |----|--------------------------------|--------------|
 | FR-001 | `unit/test_config.py` :: `test_missing_required_key_names_the_key`, `test_invalid_value_names_the_key_and_rule_but_not_the_value`; `unit/test_startup.py` :: `test_unreachable_database_stops_startup` | Quickstart 3 |
-| FR-002 | `unit/test_env_example.py` :: `test_every_setting_is_listed_with_a_comment` | Quickstart 3 (`git check-ignore .env`) |
+| FR-002 | Retired 2026-10-27: `.env.example` removed (constitution v1.1.0); keys documented in [contracts/configuration.md](contracts/configuration.md) | Quickstart 3 (`git check-ignore .env`) |
 | FR-003 | `unit/test_health_without_database.py` :: `test_liveness_answers_without_database`; `integration/test_health.py` :: `test_liveness` | Quickstart 1, 2 |
 | FR-004 | `unit/test_health_without_database.py` :: `test_readiness_reports_not_ready_quickly`; `integration/test_health.py` :: `test_readiness_when_database_is_up` | Quickstart 2 |
 | FR-005 | Both health test files, parametrized over `/healthz`, `/readyz`, `/api/v1/healthz`, `/api/v1/readyz` | Quickstart 1 |
@@ -30,7 +30,7 @@ Run the automated tests with `docker compose run --rm app pytest`.
 | FR-022 | | Quickstart 5 (`down` and `up --build` keep rows) |
 | FR-023 | `integration/test_migrations.py` :: `test_running_migrations_again_changes_nothing`, `test_models_match_the_migrated_database`, `test_failing_revision_leaves_nothing_behind`; `unit/test_startup.py` :: `test_failing_migration_stops_startup` | Quickstart 5 |
 | FR-024 | `integration/test_migrations.py` :: `test_first_migration_creates_the_tables` | Quickstart 5 |
-| FR-025 | `integration/test_schema_rules.py` :: `test_deleting_a_thread_deletes_its_messages`, `test_message_needs_an_existing_thread`, `test_client_message_id_is_unique_within_a_thread`, `test_same_client_message_id_in_two_threads_is_allowed`, `test_messages_without_client_id_never_collide` | |
+| FR-025 | `integration/test_schema_rules.py` :: `test_deleting_a_thread_deletes_its_messages`, `test_message_needs_an_existing_thread`, `test_client_message_id_is_unique_within_a_thread`, `test_same_client_message_id_is_rejected_across_threads_of_one_owner` (renamed and reversed by feature 002, [002 test-coverage](../002-model-and-stream/test-coverage.md)), `test_messages_without_client_id_never_collide` | |
 | FR-026 | `integration/test_migrations.py` :: `test_first_migration_inserts_the_development_user`, `test_running_migrations_again_changes_nothing`; `integration/test_schema_rules.py` :: `test_thread_needs_an_owner`, `test_thread_owner_must_exist`, `test_login_identifier_is_unique_regardless_of_case` | Quickstart 5 |
 | FR-027 | `integration/test_test_database.py` (all); `unit/test_no_keys_needed.py` :: `test_app_starts_without_any_provider_key` | Quickstart 6 (offline, development rows unchanged) |
 | FR-028 | This file | |
