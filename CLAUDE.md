@@ -35,6 +35,7 @@ The `project-context` skill does this (start mode) and the end-of-session update
 - Conversation state lives in our own tables (BR-006). Plain CSS tokens, no UI framework.
 
 ## Commands
+- Design: Stitch is connected over MCP (`.mcp.json`). Project and screens: `docs/ui/stitch-designs.md`. Fetch the screen a spec implements; tokens come from `docs/ui/design-system.md`. No mobile in v1.
 - Run everything: `docker compose up --build` then open http://localhost:8090 (needs a local `.env`, git-ignored, never committed; keys are listed in the features' `contracts/configuration.md`)
 - Backend tests: `docker compose run --rm app pytest` (rebuild with `docker compose build app` after code changes, or mount the source: `docker compose run --rm -v ./backend:/app app pytest`)
 - Backend lint and types: `docker compose run --rm app sh -c "ruff check . && ruff format --check . && mypy"`

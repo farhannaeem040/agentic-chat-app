@@ -10,6 +10,8 @@ Rewritten at the end of every session. Keep it under one page. Do not copy task 
 - 278 automated tests pass offline in about 25 seconds with the `fake` provider; ruff, format check and `mypy --strict` are clean. FR-to-test map and the manual check results (fake and a real Ollama answer): [test-coverage.md](../specs/002-model-and-stream/test-coverage.md).
 
 ## Done so far
+- 2026-10-27: Stitch wireframes done (7 screens, no mobile) and recorded in [ui/stitch-designs.md](ui/stitch-designs.md). Stitch MCP added through `.mcp.json` (git-ignored, holds the key). Edit user dialog still to design.
+- 2026-10-27: `docs/ui/design-system.md` rewritten as this project's own colour and UI spec (named CSS tokens, chat components, states, responsive rules, scope rule); references to the other project and its design-system name removed there and in the product brief, SRS §1.4 and FR-UIX-006 (wording only), and `ui/stitch-designs.md`. New token `--color-sidebar-raised` `#24302A`; warning orange limited to icons and borders for contrast.
 - Documents, Spec Kit, constitution (now v1.2.0), roadmap, GitHub repo `farhannaeem040/agentic-chat-app` (private).
 - Feature 001 merged (PRs #1 and #2). Feature 002 specified, clarified, planned, analysed and implemented.
 - 2026-10-27: Postman collection added in [postman/](../postman/) with every route (health, chat stream, stop), descriptions, saved examples and tests; constitution v1.2.0 adds Principle X (route docstrings, and the collection updated with every route change), SRS NFR-MNT-009, a Spec Kit tasks-template item, and notes in CLAUDE.md, the project-context skill, README and the roadmap.
@@ -17,12 +19,12 @@ Rewritten at the end of every session. Keep it under one page. Do not copy task 
 - 2026-10-26 owner decisions: a fifth provider needs one `case` in `app/llm/providers.py` (SRS FR-AGT-007 updated); message length counts Unicode code points (spec FR-011 updated).
 
 ## In progress
-- Feature 002 is **not committed**. The work is on `main` (the spec and plan were committed there in `07f9925`); branch `002-model-and-stream` exists but points at `de7a95b`. Move the work to the branch before committing.
+- Feature 002 is merged (PR #3, `63e31ad` on main). Design, doc and Stitch MCP changes from 2026-10-27 are uncommitted.
 
 ## Next step
-1. Review the 002 code, then commit on `002-model-and-stream` and open a pull request to `main`.
-2. Run the app for real: `docker compose up --build` with your local `.env`, then follow [quickstart.md](../specs/002-model-and-stream/quickstart.md). The first start applies migration `0002` to the development database.
-3. Next milestones: BE-08 (client log endpoint) and BE-09 (real answer through each provider you have a key for).
+1. Commit the doc and `.mcp.json` changes on a branch.
+2. Start the frontend-base feature with Spec Kit, using the Stitch screens ([roadmap](roadmap.md)).
+3. Later: BE-08 (client log endpoint) and BE-09 (real answer through each provider you have a key for).
 
 ## Blockers and open questions
 - Small changes outside the plan, made during implementation: `types-PyYAML` added to `requirements-dev.txt` (mypy needs it); ruff rule SIM108 turned off in `pyproject.toml` (it pushes one-line conditionals, against the readability rule); `core/masking.py` gained `add_secret()`, because `register_secrets()` replaces the list and would have dropped the database password from masking.
@@ -30,4 +32,4 @@ Rewritten at the end of every session. Keep it under one page. Do not copy task 
 - Principle X is now written in the constitution (v1.2.0). The 002 spec and plan still call it "v1.1.0 pending"; that wording is historical.
 - Starlette warns that `httpx` with its test client is deprecated in favour of `httpx2`. Tests pass; switching is a one-line change once you agree.
 - NFR-MNT-004 asks for lint and type checks in CI. They run locally only; CI arrives with X-02.
-- Meaning of "ID": login identifier with optional email? Default usage limits (MS3). Stitch wireframes ([ui/stitch-designs.md](ui/stitch-designs.md)) are needed before FE-02.
+- Meaning of "ID": login identifier with optional email? Default usage limits (MS3). 

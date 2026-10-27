@@ -49,7 +49,7 @@ Out of scope: see §10.
 - [Product brief](product-brief.md): why the product exists, goals and non-goals.
 - [Architecture](architecture.md): how the system is built (components, data model, API, deployment).
 - [Roadmap](roadmap.md): the order of delivery, in small milestones that point back to the requirement IDs in this document.
-- [Design system](ui/design-system.md): the Sentinel visual style used for the interface.
+- [Design system](ui/design-system.md): colours, typography and component rules for the interface.
 - Project conventions: documentation is the source of truth, and no requirements are invented.
 
 ---
@@ -217,7 +217,7 @@ Local deployment with Docker Compose (two containers: the application, which ser
 | FR-UIX-003 | The sidebar shall show Recents below the navigation and a user menu at the bottom with name, role, usage and Log out. | Must | MS2 |
 | FR-UIX-004 | The application shall provide routes for login, invite acceptance, new chat, a thread and Admin Users, with route guards and a not-found page. | Must | MS2 |
 | FR-UIX-005 | Below 820 px width the sidebar shall become a slide-in drawer. | Must | MS1 |
-| FR-UIX-006 | The visual design shall follow the Sentinel design tokens in a single shared CSS file. | Must | MS1 |
+| FR-UIX-006 | The visual design shall follow the design tokens in the design system document (docs/ui/design-system.md), kept in a single shared CSS file. | Must | MS1 |
 | FR-UIX-007 | Every list and page shall have loading, empty and error states. | Must | MS2 |
 | FR-UIX-008 | Colors and spacing shall be defined as tokens so that a dark theme can be added later without restructuring. | Should | MS1 |
 

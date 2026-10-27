@@ -1,300 +1,260 @@
-# Design system: Sentinel (adopted for the chat app)
+# Design system
 
-> **Origin:** The Sentinel visual language from the owner's `edge-weapon-detection-platform` repository
-> (`design/stitch/DESIGN-SYSTEM.md` and `frontend/src/styles.css`). It is reused here so both products look alike.
-> **Rules for this project:** plain CSS custom properties in one shared `styles.css`, no UI framework (no Tailwind,
-> Bootstrap or Material), system font fallbacks if Geist or Inter are not installed. See FR-UIX-006 and FR-UIX-008 in
-> [srs.md](../srs.md).
-> **Chat-specific notes** are in section 0. Everything from section 1 onward is copied from the source and is a visual
-> reference only. Items that mention cameras, alerts or monitoring do not apply to this product and are ignored.
+Colours, typography and component rules for the chat app interface. Requirements: FR-UIX-001, FR-UIX-005, FR-UIX-006,
+FR-UIX-008 and NFR-ACC-001 to 005 in [srs.md](../srs.md). Wireframe references: [stitch-designs.md](stitch-designs.md).
 
-## 0. Chat app additions
-
-| Element | Treatment |
-|---------|-----------|
-| Shell | 260 px charcoal sidebar (`#17211C`), sticky header, routed main area (FR-UIX-001) |
-| Sidebar | Navigation tabs on top (New chat, Admin Users), Recents list below, user menu at the bottom |
-| Active sidebar item | 2 px Sentinel Green left border, raised charcoal fill |
-| User message | Right aligned, light green tint surface (`--color-primary-tint`) |
-| Assistant message | Left aligned, plain surface, no heavy borders |
-| Thinking panel | Collapsible, muted text, subtle card header fill, "Thought for N s" when collapsed |
-| Tool step chip | Small pill: running (neutral), done (success chip), failed (danger tint) |
-| Composer | Pinned to the bottom of the main area, white input, green focus ring, Stop button while running |
-| Login | Split-panel layout reused from the source app's login page |
-| Responsive | Below 820 px the sidebar becomes a slide-in drawer (FR-UIX-005) |
+**Rules**
+- Every value below is a CSS custom property (token) in one shared `frontend/src/styles.css` (FR-UIX-006). Components use
+  the tokens, never raw hex values, so a dark theme can be added later by redefining them (FR-UIX-008).
+- Plain CSS only: no Tailwind, Bootstrap, Material or other UI framework (constitution Principle VII). `@angular/cdk` may be
+  used for behaviour such as focus trapping.
+- Fonts fall back to the system fonts when Geist or Inter are not installed.
 
 ---
 
 ## 1. Colours
 
-### 1.1 Brand — primary & secondary
+### 1.1 Brand
 
-| Role | Token | Hex | Usage |
-|------|-------|-----|-------|
-| **Primary — "Sentinel Green"** | `primary` / `primary-container` | `#146B3A` | Primary buttons, active nav item, brand mark, focus accent, key CTAs ("Sign in", "Save Changes", "Add Camera"). Hover shifts to `#0E522C`. |
-| Primary (deep) | `primary` (M3) | `#005128` | Pressed / high-emphasis primary text-on-light. |
-| **Secondary** | `overrideSecondaryColor` | `#39A867` | Secondary green accents, positive/live chips, progress fills. |
-| Secondary (M3) | `secondary` | `#006D3B` | Secondary emphasis. |
-| **Tertiary** | `overrideTertiaryColor` | `#3178A8` | Informational accents, links, chart series 2. |
-| Tertiary (M3) | `tertiary` | `#00496F` | Info emphasis. |
-| **Neutral / brand charcoal** | `overrideNeutralColor` | `#17211C` | Sidebar background, high-contrast headings, HUD overlays. |
+| Token | Hex | Usage |
+|-------|-----|-------|
+| `--color-primary` | `#146B3A` | Brand green: primary buttons, active navigation item, focus ring, links in the interface |
+| `--color-primary-hover` | `#0E522C` | Primary button hover |
+| `--color-primary-pressed` | `#005128` | Pressed state, high-emphasis green text on light surfaces |
+| `--color-primary-tint` | `#EAF6EF` | User message background, success chip background |
+| `--color-primary-soft` | `#A2F5B6` | Light green fill for small highlights |
+| `--color-primary-muted` | `#87D89C` | Muted green, accent on the dark sidebar |
+| `--color-secondary` | `#39A867` | Secondary green accents, progress fills |
+| `--color-info` | `#3178A8` | Informational accents and badges |
+| `--color-charcoal` | `#17211C` | Sidebar background, high-contrast headings |
 
-### 1.2 Sentinel Green scale & supporting tokens
+### 1.2 Background, surface and border
 
-| Token | Hex | Purpose |
-|-------|-----|---------|
-| `primary` (light-mode role) | `#005128` | Darkest green — pressed states, on-light emphasis text |
-| `primary-container` | `#146B3A` | **Sentinel Green** — the canonical brand fill |
-| Hover (spec'd, not a token) | `#0E522C` | Primary button hover |
-| `primary-fixed` | `#A2F5B6` | Light green tint fill |
-| `primary-fixed-dim` / `inverse-primary` | `#87D89C` | Muted green, chart fills, dark-surface accent |
-| `on-primary-container` | `#97E9AB` | Text/icon on deep green |
-| `secondary-container` | `#8CF9AF` | Positive chip background (paired with dark green text) |
-| Status-chip surface (spec) | `#EAF6EF` | "Active / Secure" chip background |
-| Status-chip surface (M3) | `surface-container` | `#E5F1E8` |
+| Token | Hex | Usage |
+|-------|-----|-------|
+| `--color-background` | `#F5F7F5` | App background behind the main area |
+| `--color-surface` | `#FFFFFF` | Cards, inputs, the composer, dialogs, assistant messages |
+| `--color-surface-subtle` | `#EBF6EE` | Subtle callouts |
+| `--color-surface-raised` | `#E5F1E8` | Raised fills, hover tint on list rows |
+| `--color-surface-header` | `#F9FAF9` | Card headers, the thinking panel header |
+| `--color-sidebar-raised` | `#24302A` | Active and hover item fill on the charcoal sidebar |
+| `--color-border` | `#DDE4DF` | Default 1 px border on cards and inputs |
+| `--color-border-strong` | `#6F7A70` | Strong borders, dividers that must stand out |
 
-### 1.3 Background, surface, border
+### 1.3 Text
 
-| Role | Token | Hex |
-|------|-------|-----|
-| App background (spec) | — | `#F5F7F5` (cool neutral off-white for long monitoring shifts) |
-| Background (M3 token) | `background` / `surface` | `#F1FCF4` |
-| Surface — card (Level 1) | `surface-container-lowest` | `#FFFFFF` |
-| Surface — subtle callout | `surface-container-low` | `#EBF6EE` |
-| Surface — raised | `surface-container` / `-high` | `#E5F1E8` / `#DFEBE3` |
-| Surface — header fill | spec | `#F9FAF9` |
-| Surface — dim | `surface-dim` | `#D1DDD5` |
-| **Border — default** | spec `#DDE4DF` / token `outline-variant` `#BFC9BE` | 1px card & input borders |
-| Border — strong | `outline` | `#6F7A70` |
+| Token | Hex | Usage |
+|-------|-----|-------|
+| `--color-text` | `#141E19` | Primary text |
+| `--color-text-secondary` | `#3F4940` | Secondary text, labels, metadata, the thinking panel text |
+| `--color-text-on-primary` | `#FFFFFF` | Text and icons on green buttons |
+| `--color-text-on-dark` | `#E8F4EB` | Text and icons on the charcoal sidebar |
 
-### 1.4 Text colours
+### 1.4 Status and error
 
-| Role | Token | Hex |
-|------|-------|-----|
-| Text — primary / on-surface | `on-surface` | `#141E19` |
-| Text — secondary / variant | `on-surface-variant` | `#3F4940` |
-| Text — on primary (buttons) | `on-primary` | `#FFFFFF` |
-| Text — inverse (on charcoal sidebar) | `inverse-on-surface` | `#E8F4EB` |
+| Token | Hex | Usage |
+|-------|-----|-------|
+| `--color-success-bg` / `--color-success-text` | `#EAF6EF` / `#146B3A` | Done or active chip |
+| `--color-warning` | `#D98B20` | Warning icons and borders only; too light for text (2.7:1 on white), so warning text uses `--color-text` |
+| `--color-neutral-bg` | `#DAE5DD` | Neutral chip (for example a running tool step), with `--color-text-secondary` text |
+| `--color-error` | `#BA1A1A` | Error text, invalid field border, error banner accent |
+| `--color-error-bg` | `#FFDAD6` | Error banner and failed chip background |
+| `--color-error-text` | `#93000A` | Text on `--color-error-bg` |
+| `--color-danger` | `#C73D3D` | Solid destructive button (delete thread, delete user) |
 
-### 1.5 Status colours
-
-| State | Fill | Text/Border | Notes |
-|-------|------|-------------|-------|
-| Success / Active / Secure / LIVE | `#EAF6EF` bg | `#146B3A` text | Green status chip |
-| Warning | spec `#D98B20` (burnt orange) | on light bg | "Warning", degraded |
-| Info | `tertiary` `#3178A8` | — | Informational badge |
-| Neutral / Offline / Unknown | `surface-variant` `#DAE5DD` bg | `on-surface-variant` | Muted grey chip |
-
-### 1.6 Error & destructive colours
-
-| Role | Token | Hex |
-|------|-------|-----|
-| Error | `error` | `#BA1A1A` |
-| Critical / Trigger-alarm (spec) | — | `#C73D3D` (solid destructive button) |
-| Error container | `error-container` | `#FFDAD6` |
-| On error | `on-error` | `#FFFFFF` |
-| On error container | `on-error-container` | `#93000A` |
-
-> The existing app already uses `#B3261E` for login error text and `#B0261E`-family reds elsewhere;
-> when applying Stitch styling, standardise destructive/error on `#BA1A1A` (error) and `#C73D3D`
-> (critical action) but **do not** introduce new destructive actions.
+Every text and background pair used together must reach a contrast ratio of at least 4.5:1 (NFR-ACC-001). Colour always
+reinforces a text label and is never the only signal.
 
 ---
 
 ## 2. Typography
 
-Dual-sans system: **Geist** (headings, labels, technical/monospace-feel metadata) + **Inter** (body,
-data, dense tables). Sentence case for headers and buttons; ALL-CAPS only for tiny metadata labels.
+Two sans-serif families: **Geist** for headings and labels, **Inter** for body text and messages. Sentence case for
+headings and buttons; capitals only for tiny metadata labels.
 
-| Style | Font | Size | Weight | Line-height | Letter-spacing |
+| Style | Font | Size | Weight | Line height | Letter spacing |
 |-------|------|------|--------|-------------|----------------|
-| Display / page title (desktop) | Geist | 32px | 600 | 40px | −0.02em |
-| Display / page title (mobile) | Geist | 24px | 600 | 32px | −0.02em |
-| Title (section) | Geist | 22px | 600 | 28px | −0.01em |
-| Heading (card `h3`) | Geist | ~18–20px | 600 | — | −0.01em |
-| Body — large | Inter | 16px | 400 | 24px | 0 |
-| Body — medium (default) | Inter | 14px | 400 | 20px | 0 |
-| Label — small | Geist | 12px | 500 | 16px | 0.02em |
-| Caption / metadata | Geist | 12px | 500 | 16px | 0.02em (often uppercase for tiny tags) |
+| Page title (desktop) | Geist | 32 px | 600 | 40 px | -0.02em |
+| Page title (mobile) | Geist | 24 px | 600 | 32 px | -0.02em |
+| Section title | Geist | 22 px | 600 | 28 px | -0.01em |
+| Card heading | Geist | 18 px | 600 | 24 px | -0.01em |
+| Body large (messages) | Inter | 16 px | 400 | 24 px | 0 |
+| Body (default) | Inter | 14 px | 400 | 20 px | 0 |
+| Label | Geist | 12 px | 500 | 16 px | 0.02em |
+| Caption, metadata | Geist | 12 px | 500 | 16 px | 0.02em |
 
-**Font weights in use:** 400 (body), 500 (labels/medium), 600 (headings/emphasis).
+Weights in use: 400 (body), 500 (labels), 600 (headings).
 
 ---
 
-## 3. Spacing scale
+## 3. Spacing
 
-Base unit **8px**; 24px vertical rhythm between major sections.
+Base unit **8 px**. Steps: 4, 8, 12, 16, 24, 32 px.
 
 | Token | Value |
 |-------|-------|
-| `unit` (base) | 8px |
-| `gutter` | 24px |
-| `rhythm` (section spacing) | 24px |
-| `margin-desktop` (outer) | 32px |
-| `margin-mobile` (outer) | 16px |
-| `container-max` | 1440px |
-
-Common steps derived from the 8px grid: 4, 8, 12, 16, 24, 32px.
+| `--space-unit` | 8 px |
+| `--space-gutter` | 24 px |
+| `--space-section` | 24 px (vertical rhythm between sections) |
+| `--space-page-desktop` | 32 px (outer margin) |
+| `--space-page-mobile` | 16 px (outer margin) |
+| `--content-max` | 1440 px |
 
 ---
 
-## 4. Border radii
+## 4. Border radius
 
 | Token | Value | Applies to |
 |-------|-------|-----------|
-| `rounded-sm` | 0.25rem (4px) | Small tags, chips |
-| `rounded` (DEFAULT) | 0.5rem (8px) | Buttons, inputs, small tags |
-| `rounded-md` | 0.75rem (12px) | Cards, dashboard widgets |
-| `rounded-lg` | 1rem (16px) | Large containers |
-| `rounded-xl` | 1.5rem (24px) | Feature panels |
-| `rounded-full` | 9999px | Avatars, pills, status dots |
+| `--radius-sm` | 4 px | Small tags |
+| `--radius` | 8 px | Buttons, inputs |
+| `--radius-md` | 12 px | Cards, messages, dialogs |
+| `--radius-lg` | 16 px | Large containers |
+| `--radius-xl` | 24 px | Feature panels |
+| `--radius-full` | 9999 px | Pills, chips, avatars, status dots |
 
-Shape language is **"Soft-Square"**: 8px on interactive elements, 12px on containers.
+Interactive elements use 8 px, containers 12 px.
 
 ---
 
-## 5. Shadows / elevation
+## 5. Elevation
 
-Hierarchy via **tonal layers + 1px borders**, not heavy shadows.
+Depth comes from tonal layers and 1 px borders, not heavy shadows.
 
 | Level | Treatment |
 |-------|-----------|
-| L0 — background | `#F5F7F5`, no shadow |
-| L1 — card | `#FFFFFF`, 1px `#DDE4DF` border, `0px 2px 4px rgba(23,33,28,0.05)` |
-| L2 — modal / overlay | more pronounced shadow + 40%-opacity charcoal backdrop |
-| Active list item | 2px left-border accent in Sentinel Green |
+| Background | `--color-background`, no shadow |
+| Card | `--color-surface`, 1 px `--color-border`, shadow `0 2px 4px rgba(23, 33, 28, 0.05)` |
+| Dialog, drawer | Stronger shadow over a 40% opacity charcoal backdrop |
+| Active list item | 2 px `--color-primary` left border |
 
 ---
 
-## 6. Iconography & sizing
+## 6. Icons
 
-- **Style:** linear, 2px stroke icons.
-- **Sizes observed:** 18px (inline detail actions), 20px (list row actions), ~24px (nav / header
-  icons). The existing app already uses 18px (detail) and 20px (list) SVG glyphs — keep these.
-- Icons are decorative reinforcements of an accessible label, **never** the sole carrier of meaning.
-
----
-
-## 7. Layout metrics
-
-| Metric | Value | Source |
-|--------|-------|--------|
-| **Sidebar width** | 260px, fixed, deep charcoal `#17211C` | Stitch spec §Layout |
-| **Top-header height** | ~64–72px (≈`8` unit rhythm); sticky | Rendered screens |
-| **Max page width** | `container-max` 1440px content; 32px desktop outer margin | Stitch spec |
-| Grid | 12-column fluid on desktop → single column on mobile | Stitch spec |
-| Section rhythm | 24px vertical | Stitch spec |
+- Line icons with a 2 px stroke.
+- Sizes: 18 px for inline actions (copy, message actions), 20 px for list row actions, 24 px for navigation and header icons.
+- An icon always has an accessible label; it is never the only carrier of meaning.
 
 ---
 
-## 8. Grid & card rules
+## 7. Layout
 
-- 12-column fluid grid, 24px gutter, collapses to 1 column on narrow viewports.
-- Cards: white `#FFFFFF`, 12px radius, 1px `#DDE4DF` border. Card header distinguished by a subtle
-  bottom border or light fill `#F9FAF9`.
-- Internal card content follows the 8px base grid for density.
-- Dashboards use a two-/three-column widget layout (KPI stat row across the top, then paired panels).
+| Element | Rule |
+|---------|------|
+| Shell | 260 px charcoal sidebar, sticky header, routed main area (FR-UIX-001) |
+| Header | Sticky, 64 px high |
+| Main area | Fluid, up to `--content-max`, 32 px outer margin on desktop and 16 px on mobile |
+| Message column | Centred within the main area |
+| Composer | Pinned to the bottom of the main area |
+
+---
+
+## 8. Chat components
+
+| Element | Treatment |
+|---------|-----------|
+| Sidebar | Navigation tabs on top (New chat, Users for admins), Recents below, user menu at the bottom (FR-UIX-002, FR-UIX-003) |
+| Sidebar item | `--color-text-on-dark` text. Hover: `--color-sidebar-raised` fill |
+| Active sidebar item | 2 px `--color-primary` left border and `--color-sidebar-raised` fill |
+| User message | Right aligned, `--color-primary-tint` background, `--radius-md` |
+| Assistant message | Left aligned, plain surface, no heavy border |
+| Thinking panel | Collapsible, `--color-text-secondary` text, `--color-surface-header` header fill, "Thought for N s" when collapsed (FR-THK-001, FR-THK-003) |
+| Tool step chip | Small pill: running (neutral chip), done (success chip), failed (error chip) (FR-THK-002) |
+| Composer | White input, `--color-border`, green focus ring; the Send button becomes Stop while a reply runs |
+| Jump to latest | Small floating button above the composer when the user has scrolled up (FR-CHT-012) |
+| Compaction divider | Thin line with the centred label "Earlier messages were summarized" in caption style (FR-CMP-007) |
+| Inline error | Error banner inside the conversation with a Retry button and the reference ID (FR-CHT-013, NFR-OBS-019) |
+| Login | Split-panel layout |
 
 ---
 
 ## 9. Form controls
 
-- **Inputs:** white bg, 1px `#DDE4DF` border, 8px radius. On focus, border → Sentinel Green `#146B3A`
-  with a 2px soft green outer glow.
-- **Labels:** above the field, Geist 12px 500, secondary text colour.
-- **Placeholders:** muted secondary text (e.g. "name@company.com", "+1 (555) 000-0000").
-- **Textarea:** same treatment, taller (full address).
-- **Inline validation:** red helper text below the field (e.g. "Branch Name is required"), field
-  border turns error red. (The app already renders `role="alert"` field errors — style these red.)
+- **Inputs:** `--color-surface` background, 1 px `--color-border`, `--radius`. On focus the border turns `--color-primary`
+  with a 2 px soft green outer glow.
+- **Labels:** above the field, label style, `--color-text-secondary`.
+- **Placeholders:** `--color-text-secondary`.
+- **Textarea:** same treatment; the composer grows with its content up to a maximum height, then scrolls.
+- **Validation:** helper text below the field in `--color-error`, the field border turns `--color-error`, and the message
+  uses `role="alert"`.
 
 ---
 
 ## 10. Buttons
 
-| Variant | Fill | Text | Radius | Hover |
-|---------|------|------|--------|-------|
-| Primary | `#146B3A` | white | 8px | `#0E522C` |
-| Secondary | transparent | `#146B3A` + `#146B3A` border | 8px | tinted |
-| Critical / destructive | `#C73D3D` (or `#BA1A1A`) | white | 8px | darker red |
-| Ghost / tertiary | transparent | secondary text | 8px | subtle surface |
+| Variant | Fill | Text | Hover |
+|---------|------|------|-------|
+| Primary | `--color-primary` | `--color-text-on-primary` | `--color-primary-hover` |
+| Secondary | transparent, 1 px `--color-primary` border | `--color-primary` | `--color-primary-tint` fill |
+| Destructive | `--color-danger` | white | darker red |
+| Ghost | transparent | `--color-text-secondary` | `--color-surface-raised` fill |
 
-Sentence case labels. Disabled: reduced opacity (~0.6), `cursor: not-allowed`, no hover — matches the
-app's existing disabled-button convention.
-
----
-
-## 11. Status badges / chips
-
-- Pill shape (`rounded-full` or ~12px), Geist Medium label, small.
-- **Active / Secure / LIVE:** `#EAF6EF` bg, `#146B3A` text.
-- **Alert / Offline / Critical:** light red bg, `#C73D3D` text.
-- **Neutral / Unknown:** grey `#EEF1F4`/`#DAE5DD` bg, dark text.
-- Colour reinforces a text label; it is never the only signal (the app's `DeviceStatusBadge` already
-  encodes this rule — keep its accessible label + description).
+All buttons use `--radius` and sentence-case labels. Disabled: opacity 0.6, `cursor: not-allowed`, no hover change.
+While an action runs, the button shows a progress label ("Signing in…", "Saving…", "Deleting…") and is disabled.
 
 ---
 
-## 12. Tables & lists
+## 11. Chips and badges
 
-- Header row: small uppercase Geist labels in secondary text, subtle bottom border.
-- Rows: 1px separators, generous vertical padding (8px grid), hover highlight.
-- Right-aligned action column (icons) where actions exist.
-- Status rendered as a chip within the row.
-- Dense monitoring tables keep 14px Inter body for legibility.
-
----
-
-## 13. Dialogs / modals
-
-- Centred card on a 40%-opacity charcoal backdrop.
-- 12px radius, L2 shadow, ~32rem max width.
-- Title (Geist), body, then right-aligned actions (Cancel ghost + primary/destructive).
-- Focus lands on the safe (Cancel) action. The app's `BranchDeleteConfirmComponent` already
-  implements `role="dialog"`, `aria-modal`, focus-to-Cancel — restyle it, don't rebuild it.
+- Pill shape (`--radius-full`), label style, small padding.
+- **Success / done / active:** `--color-success-bg` background, `--color-success-text` text.
+- **Failed / disabled user:** `--color-error-bg` background, `--color-error-text` text.
+- **Neutral / running / invited:** `--color-neutral-bg` background, `--color-text-secondary` text.
 
 ---
 
-## 14. State treatments
+## 12. Tables and lists
+
+Used by the admin Users page and Recents.
+
+- Table header row: small uppercase label style in `--color-text-secondary`, subtle bottom border.
+- Rows: 1 px separators, padding on the 8 px grid, `--color-surface-raised` hover.
+- Actions in a right-aligned column of icon buttons.
+- Status shown as a chip in the row.
+- Wide tables scroll inside their own container, never the whole page.
+
+---
+
+## 13. Dialogs
+
+- Centred card over a 40% opacity charcoal backdrop, `--radius-md`, dialog shadow, at most 32 rem wide.
+- Title (Geist), body, then right-aligned actions: Cancel (ghost) and the primary or destructive action.
+- Focus is trapped inside, and initial focus lands on the safe action (Cancel) (NFR-ACC-004).
+
+---
+
+## 14. States
 
 | State | Treatment |
 |-------|-----------|
-| **Loading** | Inline status text / skeletons; the app uses "Loading branches…" text — may be upgraded to skeleton rows visually. Buttons show in-progress label ("Signing in…", "Creating…", "Saving…", "Deleting…") and disable. |
-| **Empty** | Centred message + primary CTA (e.g. "No branches have been created yet." + Create action). |
-| **Error** | Inline banner in error red with generic copy; the app never surfaces backend text — preserve that. Stitch shows a red "Action Required" / "Sync Error" banner style (icon + message + dismiss). |
-| **Hover** | Buttons darken toward `#0E522C`; list rows/nav items get a subtle surface tint; active nav shows a 2px green left border. |
-| **Focus** | 2px Sentinel-Green focus ring / input glow; every interactive element must show a visible focus state (keyboard operability is required). |
-| **Disabled** | Opacity ~0.6, `not-allowed` cursor, no hover. |
+| Loading | Inline status text ("Loading chats…") or skeleton rows. Buttons show a progress label and are disabled |
+| Empty | Centred message with a primary action (for example "No chats yet" with New chat) |
+| Error | Inline banner in error colours with plain-language text and the reference ID. Backend detail is never shown (NFR-USA-002) |
+| Hover | Buttons darken, list rows and navigation items get a subtle tint |
+| Focus | 2 px `--color-primary` focus ring on every interactive element (NFR-ACC-002) |
+| Disabled | Opacity 0.6, `not-allowed` cursor, no hover |
+
+Every list and page has a loading, an empty and an error state (FR-UIX-007).
 
 ---
 
 ## 15. Responsive behaviour
 
-- **Desktop (primary):** fixed 260px sidebar + sticky top header + fluid 12-col content up to 1440px,
-  32px outer margins.
-- **Tablet:** content columns collapse (3→2, 2→1); sidebar may become collapsible ("Collapse" control
-  appears at the sidebar foot in several screens). 16px outer margins.
-- Images/media: `max-width:100%`; wide tables scroll within their own container.
-- The Stitch project is authored `deviceType: DESKTOP`; mobile is a documented collapse target, not a
-  separately designed layout.
+- **820 px and wider:** fixed 260 px sidebar, sticky header, fluid main area.
+- **Below 820 px:** the sidebar becomes a slide-in drawer opened from the header, over a backdrop (FR-UIX-005). Outer
+  margins drop to 16 px.
+- **Minimum width:** 360 px (NFR-COM-002).
+- Images and code blocks never widen the page: `max-width: 100%`, and code blocks scroll horizontally.
+- Animations respect `prefers-reduced-motion` (NFR-ACC-005).
 
 ---
 
-## 16. Application boundary note (must read before styling)
+## 16. Scope rule
 
-This design system may be applied **only** as visual styling to features that already exist:
-Login, the authenticated shell (sidebar + top header), Branch list, Branch detail, Branch
-create/edit, the camera `FormArray`, device status badges, the one-time Activation Key display, the
-Edit/Delete actions, the delete confirmation, and loading/empty/error states.
+Style only what the API and the current features provide. The design system must never:
 
-Stitch renders considerable data and whole screens the current backend/API **do not provide**
-(live camera preview, heartbeat, system latency, IP/resolution, gateway IDs, alerts, analytics,
-incidents, users). Those are catalogued as **future work** in `SCREEN-INVENTORY.md`. Applying this
-design system must **never**:
-
-- invent data fields the API does not return (site manager, phone/email split, timezone, gateway ID,
-  heartbeat, latency, camera IP/resolution/live-status);
-- render a persisted/masked Activation Key (the key is disclosed exactly once, from the create /
-  regenerate response, and never re-fetched — FS-02 §5.4, §11);
-- expose Activation Keys, device shared secrets, JWTs, passwords, or internal IDs
-  (`DeviceRecordId`, activation-key `keyId`/hash);
-- add navigation to screens whose features are not implemented.
+- invent data fields the API does not return;
+- show an invite link again after its one-time display (BR-008);
+- show passwords, tokens, API keys or internal identifiers;
+- add navigation to pages whose features are not built yet.

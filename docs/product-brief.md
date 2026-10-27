@@ -41,7 +41,7 @@ The full list is section 10 of [srs.md](srs.md).
 ## 5. How it is built
 
 Angular single-page app, FastAPI backend with LangGraph, PostgreSQL, a configurable model provider (OpenAI, Claude, Ollama or another), Docker Compose. Visual style comes
-from the Sentinel design system ([ui/design-system.md](ui/design-system.md)). Details are in
+from the project design system ([ui/design-system.md](ui/design-system.md)). Details are in
 [architecture.md](architecture.md).
 
 ## 6. Milestones
