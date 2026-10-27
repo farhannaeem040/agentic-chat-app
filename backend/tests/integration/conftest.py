@@ -7,13 +7,14 @@ from collections.abc import Iterator
 
 import psycopg
 import pytest
+from alembic import command
 from fastapi.testclient import TestClient
 from psycopg import sql
 from sqlalchemy import create_engine, delete
 from sqlalchemy.pool import NullPool
 
 from app.core.config import Settings, load_settings
-from app.db.migrate import run_migrations
+from app.db.migrate import alembic_config, run_migrations
 from app.db.models import DEV_USER_ID, Message, Thread, User
 from app.main import create_app
 
@@ -34,13 +35,20 @@ def drop_database(settings: Settings, name: str) -> None:
         connection.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
-def recreate_database(settings: Settings, name: str) -> Settings:
-    """Drop and create database `name`, migrate it, and return settings pointing at it."""
+def recreate_database(settings: Settings, name: str, revision: str = "head") -> Settings:
+    """Drop and create database `name`, migrate it to `revision`, and return settings pointing at it.
+
+    revision="head" runs the app's own run_migrations; any other value (for example "0001") stops there,
+    so a test can check what a later revision does to existing rows.
+    """
     drop_database(settings, name)
     with _maintenance_connection(settings) as connection:
         connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
     database_settings = settings.model_copy(update={"postgres_db": name})
-    run_migrations(database_settings)
+    if revision == "head":
+        run_migrations(database_settings)
+    else:
+        command.upgrade(alembic_config(database_settings), revision)
     return database_settings
 
 
@@ -50,7 +58,9 @@ def test_settings() -> Settings:
     test_name = f"{development.postgres_db}_test"
     if test_name == development.postgres_db:
         pytest.fail("The test database name must differ from the development database name.")
-    return development.model_copy(update={"postgres_db": test_name})
+    # Always the scripted fake model and no tracing, whatever the developer's .env says (002 FR-005, SC-009).
+    test_values = {"postgres_db": test_name, "llm_provider": "fake", "langsmith_tracing": False}
+    return development.model_copy(update=test_values)
 
 
 @pytest.fixture(scope="session")

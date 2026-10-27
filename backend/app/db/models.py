@@ -6,7 +6,7 @@ The models are the source of the schema. Alembic generates revisions from them; 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Identity, Index, Text, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # The built-in development user, inserted by revision 0001. BE-06 uses it as the owner of new threads.
@@ -61,12 +61,21 @@ class Message(Base):
     __table_args__ = (
         CheckConstraint("role IN ('user', 'assistant')", name="ck_messages_role"),
         CheckConstraint("status IN ('streaming', 'complete', 'stopped', 'error')", name="ck_messages_status"),
-        # PostgreSQL treats NULLs as distinct, so messages without a client ID never collide.
-        UniqueConstraint("thread_id", "client_message_id", name="uq_messages_thread_client_message_id"),
+        # A client message ID is unique per user, in every thread (002 FR-020). PostgreSQL treats NULLs as
+        # distinct, so assistant messages, which have no client ID, never collide.
+        UniqueConstraint("owner_id", "client_message_id", name="uq_messages_owner_client_message_id"),
+        # The history query reads one thread's messages in seq order.
+        Index("ix_messages_thread_seq", "thread_id", "seq"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     thread_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"))
+    # Always the thread's owner. Kept on the message so "unique per user" can be a database constraint.
+    # No cascade yet, like threads.owner_id: what happens on user deletion is decided in MS2.
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", name="fk_messages_owner_id_users"))
+    # Insert order, numbered by the database: an identity column, like IDENTITY(1,1) in SQL Server.
+    # Both messages of a turn share one now() in created_at, so seq is what orders them.
+    seq: Mapped[int] = mapped_column(BigInteger, Identity())
     role: Mapped[str] = mapped_column(Text)
     text: Mapped[str] = mapped_column(Text, server_default="")  # an assistant message starts empty
     status: Mapped[str] = mapped_column(Text, server_default="complete")
