@@ -33,7 +33,7 @@ flowchart TB
 Key properties:
 - **One origin.** The application container serves the built Angular files and the API, so cookies are first-party and no CORS setup is needed.
 - **Database as the source of truth** (BR-006). The agent graph is rebuilt from the database on every turn. The server keeps no conversation state in memory.
-- **Provider chosen by configuration.** `LLM_PROVIDER` selects `openai`, `anthropic`, `ollama` or `fake` (FR-AGT-007, FR-AGT-009). The backend uses LangChain chat models, which give every provider the same streaming, tool-calling and structured-output interface, so we write no client code of our own. `fake` is LangChain's scripted fake chat model, used for tests and offline work. Adding another provider means installing its LangChain package and adding an entry to `models.yaml`. See section 2.1.
+- **Provider chosen by configuration.** `LLM_PROVIDER` selects `openai`, `anthropic`, `ollama` or `fake` (FR-AGT-007, FR-AGT-009). The backend uses LangChain chat models, which give every provider the same streaming, tool-calling and structured-output interface, so we write no client code of our own. `fake` is a small scripted chat model on LangChain's base class (`backend/app/llm/fake.py`), used for tests and offline work. Adding another provider means installing its LangChain package, adding an entry to `models.yaml` and adding one `case` to `build_chat_model` (SRS FR-AGT-007, owner decision 2026-10-26). See section 2.1.
 - **No reverse proxy in v1.** nginx can be added in front of the application later without changing application code.
 
 ## 2. Components
@@ -43,7 +43,7 @@ Key properties:
 | Angular app | Shell and routing, chat UI, stream client (fetch-based SSE), Recents, admin users page, logger |
 | REST and auth | Login, sessions, CSRF protection, user and thread endpoints, admin endpoints, client-log endpoint |
 | Agent loop | LangGraph graph: model call, tool call, repeat, up to 8 rounds. Tools: `current_time`, `calculator` |
-| Model access | A small function builds the LangChain chat model for the selected provider from `models.yaml` and the environment, and turns reasoning output into `thinking_delta` events |
+| Model access | `backend/app/llm/`: builds the LangChain chat model for the selected provider from `models.yaml` and the environment, streams answers with retries before the first text, and (from BE-17) turns reasoning output into `thinking_delta` events. The only code that knows provider names and exception types |
 | Context and compaction | Builds the model input from the system prompt, the thread summary and recent messages. Compacts at about 75% of the context window |
 | Usage and budgets | Records every model call, enforces the daily budget and rate limits before a run starts |
 | Logging | JSON logs with request, user, thread and run IDs. Redaction of sensitive fields. Client logs received and tagged `source=frontend` |
@@ -51,31 +51,29 @@ Key properties:
 
 ### 2.1 Model providers
 
-`backend/config/models.yaml` (illustrative, model names to be chosen):
+`backend/config/models.yaml` holds one entry per provider; `LLM_PROVIDER` picks one. Compose mounts `backend/config/`
+read-only, so a change needs only `docker compose restart app`. Shape, rules and startup checks:
+[specs/002-model-and-stream/contracts/model-config.md](../specs/002-model-and-stream/contracts/model-config.md).
 
 ```yaml
-default_provider: ollama          # overridden by LLM_PROVIDER
 providers:
-  openai:
-    api_key_env: OPENAI_API_KEY
-    main: <model name>
-    small: <model name>
-    context_window: <tokens>
-    reasoning: true
-  anthropic:                      # Claude
-    api_key_env: ANTHROPIC_API_KEY
-    main: <model name>
-    small: <model name>
-    context_window: <tokens>
-    reasoning: true
-  ollama:
-    base_url: http://host.docker.internal:11434   # Ollama on the laptop, reached from Docker
-    main: <local model name>
-    small: <local model name>
-    context_window: <tokens>
+  ollama:                         # the default: qwen3.5:4b on this PC, thinking off
+    main: qwen3.5:4b
+    small: qwen3.5:4b
+    base_url: http://host.docker.internal:11434   # OLLAMA_BASE_URL overrides
+    context_window: 8192
+    output_limit: 2048
+    price_per_million_input_tokens: 0
+    price_per_million_output_tokens: 0
     reasoning: false
-  fake: {}                        # scripted, no model
+  openai:    { api_key_env: OPENAI_API_KEY, main: gpt-6.1-sol, small: gpt-6-luna, ... }
+  anthropic: { api_key_env: ANTHROPIC_API_KEY, main: claude-opus-5-5, small: claude-haiku-5-5, ... }
+  fake:      { main: fake-scripted, ... }      # scripted, no model
 ```
+
+Startup checks the file and the selected provider's key before anything else and stops with a clear message naming
+the key or entry, never a value. Every provider is built with a 60-second request timeout and no SDK retries; the
+backend retries a transient failure at most twice, only before the first text (FR-015).
 
 Reasoning, if the provider returns any, becomes `thinking_delta` events in one place. When a provider has none, the thinking panel
 shows tool steps and "Working" (FR-THK-006). Model names are chosen later and kept only in this file. There is no plugin system of our own.
@@ -93,7 +91,7 @@ shows tool steps and "Working" (FR-THK-006). Model names are chosen later and ke
 
 ## 4. Stream events
 
-One event stream per turn (FR-CHT-003). The payloads are finalized in the first feature's `contracts/`.
+One event stream per turn (FR-CHT-003). Payloads, order rules and error categories: [specs/002-model-and-stream/contracts/stream-events.md](../specs/002-model-and-stream/contracts/stream-events.md).
 
 | Event | Meaning |
 |-------|---------|
@@ -117,7 +115,7 @@ Responses are sent unbuffered with headers that stop intermediaries from bufferi
 | `invite_tokens` | One-time links | Hash of token, user, purpose (invite or reset), expiry, used time. Plain token is never stored (BR-008) |
 | `sessions` | Refresh tokens | Hash, user, expiry, revoked time. Rotated on use |
 | `threads` | Conversations | Owner, title, title source (generated or user), last activity time |
-| `messages` | Chat messages | Thread, role, text, status, client message ID (unique per thread), thinking text, prompt version, model |
+| `messages` | Chat messages | Thread, owner, role, text, status, client message ID (unique per user), insert order (`seq`), thinking text, prompt version, model |
 | `tool_steps` | Tool calls per assistant message | Name, label, status, duration, brief input and result summary |
 | `summaries` | Compaction output | Thread, summary text, range of messages covered, created time |
 | `usage_events` | Every model call | User, thread, message, model, kind (chat, compact, title), input and output tokens, estimated cost |
@@ -131,7 +129,9 @@ thread or user removes related rows in one transaction with no soft delete (NFR-
 Tables are SQLAlchemy 2.0 models (`backend/app/db/models.py`) and change only through reviewed Alembic revisions, applied
 on startup (NFR-REL-002, NFR-DEP-006). Relationships use `lazy="raise"`: related rows load only when a query asks for them.
 Built so far: `users` (minimal, with one development user), `threads`, `messages` (feature 001; columns in
-[specs/001-backend-base/data-model.md](../specs/001-backend-base/data-model.md)).
+[specs/001-backend-base/data-model.md](../specs/001-backend-base/data-model.md)). Revision 0002 (feature 002) adds
+`messages.owner_id` and `messages.seq` and makes the client message ID unique per user
+([specs/002-model-and-stream/data-model.md](../specs/002-model-and-stream/data-model.md)).
 
 ## 6. API (shared surface, draft)
 
@@ -212,24 +212,28 @@ agentic-chat-app/
 Backend layers stay separate (NFR-MNT-002), the controller → service → data shape a C# developer expects:
 
 ```text
-api/  ──calls──>  services/  ──calls──>  db/
-routes only       business rules         SQLAlchemy models, sessions, query functions
+api/  ──calls──>  services/  ──calls──>  db/     SQLAlchemy models, sessions, query functions
+routes only       business rules    └──> llm/    model config, providers, fake model, streaming, prompt
 ```
 
 - `api/` holds FastAPI routes only. It never imports SQLAlchemy or opens a session.
-- `services/` holds business rules as plain async functions. A service opens a session, calls `db` query functions and
-  commits. It is created with the first rule (BE-06), not before.
-- `db/` holds the models, the engine and session factory, and every query.
+- `services/` holds business rules as plain async functions (and the `ChatRun` class for a reply in progress). A
+  service opens a session, calls `db` query functions and commits. Created in feature 002.
+- `db/` holds the models, the engine and session factory, and every query. It never imports `llm/`.
+- `llm/` (feature 002) is the only place with provider-specific code: only it may import `langchain_ollama`,
+  `langchain_openai`, `langchain_anthropic`, `openai`, `anthropic`, `ollama`, `httpx` or `httpx2`.
 - `core/` holds cross-cutting code: configuration, logging, masking, the request middleware and the error shape.
-- One named exception: `/readyz` calls `db.session.ping_database()` directly, because a readiness ping has no rule.
+- Named exceptions: `/readyz` calls `db.session.ping_database()` directly, because a readiness ping has no rule; and
+  the startup repair `db.repair.repair_interrupted_messages()` (run by `__main__.run()`) is the one query not scoped to
+  a user (feature 002).
   A unit test (`backend/tests/unit/test_layers.py`) enforces these imports.
 - SQLAlchemy plays the part of EF Core and Alembic the part of EF Migrations, kept to their plain parts: no repository
-  classes, no unit-of-work wrapper, no lazy loading. The agent and model provider code arrive in later features.
+  classes, no unit-of-work wrapper, no lazy loading. Model access is in `llm/` (feature 002); the agent loop arrives
+  with BE-16.
 
 Angular components hold presentation only and call services (NFR-MNT-003).
 
 ## 11. Open points
 
-- Final stream event payload shapes: decided in `specs/003-model-and-stream/contracts/`.
 - Whether the configured provider and model return reasoning summaries (ASM-001). Verified early in MS3, and MS1 works without it.
 - Adding nginx or another proxy, TLS and a production deployment: later.

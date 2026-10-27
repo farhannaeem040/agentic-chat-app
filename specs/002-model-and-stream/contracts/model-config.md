@@ -129,7 +129,7 @@ Used by tests, and by anyone running with `LLM_PROVIDER=fake` (FR-005). A `FakeS
 | `failure` | `transient`, `rate_limit` or `general` | `general` | Which error to raise. These are classified like the real provider errors (research R7) |
 | `failing_calls` | int or null | null | Only the first N calls fail, then calls succeed. Null: every call fails. Used to test "retried twice, then answered" |
 
-Default script, used when no test overrides it: the reply `This is the fake model. It streams a fixed answer one word at a time so you can watch the stream and try stop without a real model. ...` (about 60 words), split into words, 0.1 seconds apart (about 6 seconds in total).
+Default script, used when no test overrides it: the reply `This is the fake model. It streams a fixed answer one word at a time so you can watch the stream and try stop without a real model. ...` (75 words, `DEFAULT_REPLY` in `app/llm/fake.py`), split into words, 0.1 seconds apart (about 7.5 seconds in total).
 
 Tests choose a script by overriding the chat model dependency:
 
