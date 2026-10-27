@@ -30,6 +30,19 @@ def register_secrets(values: list[str]) -> None:
     _secret_values[:] = [value for value in values if len(value) >= MIN_SECRET_LENGTH]  # ["example-pw"]
 
 
+def add_secret(value: str) -> None:
+    """Remember one more secret value, keeping those already registered (002: API keys read from models.yaml).
+
+    Input: for example "sk-proj-abc123". Output: none; afterwards scrub_text masks it as well as the earlier ones.
+    A value shorter than MIN_SECRET_LENGTH, or one already known, is skipped.
+    """
+    if len(value) < MIN_SECRET_LENGTH:  # too short: masking it would hide ordinary words
+        return
+    if value in _secret_values:  # registered before, for example by an earlier load_model_config()
+        return
+    _secret_values.append(value)  # _secret_values = ["example-pw", "sk-proj-abc123"]
+
+
 def is_sensitive_key(key: str, value: object) -> bool:
     """True when a value under this key must be masked.
 

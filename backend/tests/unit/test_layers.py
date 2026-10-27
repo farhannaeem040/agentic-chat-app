@@ -1,6 +1,7 @@
-"""Layer rules from the plan (FR-008): api/ and services/ never touch SQLAlchemy.
+"""Layer rules from the plans (001 FR-008, 002 FR-004): api/ and services/ never touch SQLAlchemy.
 
-api/ may import app.db only for the readiness ping in api/health.py.
+api/ may import app.db only for the readiness ping in api/health.py. Only app/llm/ may import a provider
+package, and app/db/ never imports app.llm.
 """
 
 import ast
@@ -9,6 +10,17 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parents[2] / "app"
 # (file name, module, imported names) of the one allowed api -> db import.
 ALLOWED_DB_IMPORT = ("health.py", "app.db.session", ["ping_database"])
+# Packages that hold provider-specific code (002 plan, Layer Rules, rule 5).
+PROVIDER_PACKAGES = {
+    "langchain_ollama",
+    "langchain_openai",
+    "langchain_anthropic",
+    "openai",
+    "anthropic",
+    "ollama",
+    "httpx",
+    "httpx2",
+}
 
 
 def imports_of(path: Path) -> list[tuple[str, list[str]]]:
@@ -49,5 +61,30 @@ def test_api_imports_db_only_for_the_readiness_ping() -> None:
             if (path.name, module, names) == ALLOWED_DB_IMPORT:
                 continue
             offenders.append(f"{path.relative_to(APP_DIR)}: {module} {names}")
+
+    assert offenders == []
+
+
+def test_only_llm_imports_provider_packages() -> None:
+    """No file outside app/llm imports a provider package (FR-004). Input: every import statement under app/."""
+    offenders: list[str] = []
+    for path in sorted(APP_DIR.rglob("*.py")):
+        if path.is_relative_to(APP_DIR / "llm"):
+            continue
+        for module, _ in imports_of(path):
+            top_level = module.split(".")[0]
+            if top_level in PROVIDER_PACKAGES:
+                offenders.append(f"{path.relative_to(APP_DIR)}: {module}")
+
+    assert offenders == []
+
+
+def test_db_never_imports_llm() -> None:
+    """app/db does not depend on the model-access code. Input: every import statement under app/db."""
+    offenders: list[str] = []
+    for path in layer_files("db"):
+        for module, _ in imports_of(path):
+            if module.startswith("app.llm"):
+                offenders.append(f"{path.relative_to(APP_DIR)}: {module}")
 
     assert offenders == []
