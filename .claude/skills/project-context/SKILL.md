@@ -26,4 +26,5 @@ Two modes. If the user says "start", "continue" or opens a new session, run **st
 
 ## Rules
 - Do not invent requirements. If a spec and the code disagree, stop and ask.
+- When the work added, removed or changed an API route, update the Postman collection in `postman/` (description, saved examples, tests) before wrap-up (constitution Principle X).
 - Keep one source for each fact: tasks in `tasks.md`, small-milestone status in `roadmap.md`, requirements and business rules in `srs.md`.

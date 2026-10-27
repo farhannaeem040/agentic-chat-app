@@ -144,7 +144,7 @@ Phase exit criteria
 
 ## Applies to every milestone
 
-NFR-ACC-001, 002 (accessibility), NFR-MNT-001 (tests or manual checks for each requirement), NFR-MNT-005 (design choices recorded in the architecture document), NFR-MNT-006 and 007 (simple code). These are checked in every milestone, not scheduled once.
+NFR-ACC-001, 002 (accessibility), NFR-MNT-001 (tests or manual checks for each requirement), NFR-MNT-005 (design choices recorded in the architecture document), NFR-MNT-006 and 007 (simple code), NFR-MNT-009 (the Postman collection in `postman/` is updated with every milestone that adds or changes an API route; constitution Principle X). These are checked in every milestone, not scheduled once.
 
 ## Later (not planned)
 

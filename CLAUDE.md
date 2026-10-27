@@ -18,6 +18,7 @@ The `project-context` skill does this (start mode) and the end-of-session update
 - Every spec and task cites requirement IDs (FR-, NFR-, BR-). Keep one place for each fact and link to it.
 - Work one feature at a time. Read and approve each generated spec, plan and tasks file before the next step.
 - Before finishing a task, update `docs/status.md`.
+- When you add, remove or change an API route (path, method, request, response, error code or event), update the Postman collection in `postman/` in the same feature: description, saved examples and tests (constitution Principle X, NFR-MNT-009).
 
 ## Code style: simple first (very important)
 - Keep code and architecture as simple as possible. Do not add a layer, pattern, abstraction or dependency unless the current task needs it.

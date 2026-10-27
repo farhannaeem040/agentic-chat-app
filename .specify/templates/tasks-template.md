@@ -157,6 +157,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/
 - [ ] TXXX Security hardening
 - [ ] TXXX Run quickstart.md validation
+- [ ] TXXX Postman collection updated: every API route added, removed or changed in this feature (path, method, request, response, error code or event) is in `postman/agentic-chat-app.postman_collection.json` with its description, saved examples and tests (constitution Principle X, NFR-MNT-009). Skip only if the feature changes no route
 
 ---
 

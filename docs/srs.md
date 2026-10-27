@@ -317,6 +317,7 @@ Targets apply at the load in ASM-002 on a developer-class machine, excluding mod
 | NFR-MNT-005 | Significant design choices shall be recorded in the architecture document (docs/architecture.md). | Should | All |
 | NFR-MNT-006 | Code and architecture shall be as simple as possible: no layer, pattern or abstraction without a present need, small functions, clear names, early returns, and type hints (Python) or strict types (TypeScript) everywhere. A plan that adds structure shall justify it. | Must | All |
 | NFR-MNT-007 | Modern language features that shorten code without hiding intent shall be preferred (for example comprehensions, dataclasses or Pydantic models, `match`, f-strings, async/await, Angular signals and built-in control flow). Clever one-liners, metaprogramming and deep nesting shall not be used. The code shall stay readable to a developer with a C# background. | Must | All |
+| NFR-MNT-009 | Every change that adds, removes or changes an API route (path, method, request, response, error code or event) shall update the Postman collection in `postman/` in the same feature, including the description, saved examples and tests. A feature is not done until the collection matches the code. The collection and its environment shall contain no secrets. | Must | All |
 
 ### 4.9 Logging and Observability (OBS)
 
@@ -470,7 +471,7 @@ Phase level. Small milestones are in [roadmap.md](roadmap.md).
 | MS2 | FR-ADM-001 to 013; FR-AUT-001 to 007; FR-THR-001 to 005, 007, 008; FR-UIX-002 to 004, 007; NFR-ACC-004; NFR-PRF-003, 004; NFR-PRV-001, 003, 004; NFR-SEC-001 to 004, 006 to 009 |
 | MS3 | FR-ADM-014; FR-AGT-001 to 005, 008; FR-CHT-005, 006; FR-THK-001 to 007; FR-THR-006; FR-USG-001 to 006; NFR-OBS-008, 009; NFR-REL-003; NFR-SEC-013 |
 | MS4 | FR-CMP-001 to 009; NFR-PRF-006; NFR-REL-007 |
-| All | NFR-ACC-001, 002; NFR-MNT-001, 005 to 007. These apply to every milestone and are checked in each one. |
+| All | NFR-ACC-001, 002; NFR-MNT-001, 005 to 007, 009. These apply to every milestone and are checked in each one. |
 
 MS1 by small milestone:
 

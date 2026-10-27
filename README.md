@@ -33,6 +33,14 @@ against the built image. More checks per user story: [specs/001-backend-base/qui
 
 Choose the model with `LLM_PROVIDER` in `.env`: `ollama` (free, runs on your laptop through [Ollama](https://ollama.com)), `openai` or `anthropic` (Claude), each needing its API key, or `fake` (scripted, no model). Other providers are added in configuration.
 
+### Try the API in Postman
+
+1. In Postman, choose **Import** and pick both files in [postman/](postman/): `agentic-chat-app.postman_collection.json`
+   and `local.postman_environment.json`.
+2. Select the **local** environment (top right). It points at `http://localhost:8090` and holds no secrets.
+3. Run the requests in the **Chat** folder in order: the first send saves the new thread's ID for the others.
+   The chat answer is Server-Sent Events (`run_started`, `text_delta`, `done` or `error`).
+
 ## Documentation
 
 ### Reading order for a person (about 1 hour)
@@ -47,7 +55,7 @@ Choose the model with `LLM_PROVIDER` in `.env`: `ollama` (free, runs on your lap
 | 6 | [docs/architecture.md](docs/architecture.md) | System picture, message lifecycle, data model, API, deployment |
 | 7 | [docs/ui/design-system.md](docs/ui/design-system.md) | Only when working on the interface |
 | 8 | `specs/NNN-.../` | The active feature: `spec.md`, then `plan.md`, then `tasks.md` |
-| 9 | [.specify/memory/constitution.md](.specify/memory/constitution.md) | The nine rules everything must follow |
+| 9 | [.specify/memory/constitution.md](.specify/memory/constitution.md) | The ten rules everything must follow |
 
 The pattern: why, then what and when, then how, then the details. The constitution comes last because it draws on every document above, and it overrides them if they disagree.
 
@@ -70,4 +78,5 @@ In reading order.
 | [docs/ui/](docs/ui/design-system.md) | Design system and wireframe references |
 | `specs/` | One folder per feature (Spec Kit) |
 | [.specify/memory/constitution.md](.specify/memory/constitution.md) | The rules everything must follow |
+| [postman/](postman/) | Postman collection of every API route, with descriptions, saved examples and tests, plus the `local` environment. Kept in step with the code (constitution Principle X) |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code |
