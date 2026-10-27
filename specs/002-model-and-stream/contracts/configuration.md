@@ -1,6 +1,6 @@
 # Contract: Configuration (Model and Stream)
 
-Extends [001 configuration.md](../../001-backend-base/contracts/configuration.md). Every rule there still applies: names are case-insensitive, errors name the key and the rule but never the value, and `.env.example` lists every key with a one-line comment (FR-007).
+Extends [001 configuration.md](../../001-backend-base/contracts/configuration.md). Every rule there still applies: names are case-insensitive, errors name the key and the rule but never the value. The keys are kept in the local, git-ignored `.env`, and this file documents them (constitution v1.1.0 replaced FR-007's `.env.example`).
 
 ## New keys read by the backend
 
@@ -13,7 +13,7 @@ Extends [001 configuration.md](../../001-backend-base/contracts/configuration.md
 | `LANGSMITH_TRACING` | no | `false` | `true` or `false`. `true` is allowed only with `APP_ENV=development` (FR-006) |
 | `LANGSMITH_API_KEY` | only when `LANGSMITH_TRACING=true` | | Secret. Masked in every log line |
 
-`LLM_PROVIDER`, `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are already in `.env.example`; their comments are updated. `OLLAMA_BASE_URL`, `LANGSMITH_TRACING` and `LANGSMITH_API_KEY` are added.
+All six keys above belong in the local `.env`; only the selected provider's API key needs a value.
 
 The API key variables are not `Settings` fields. They are read by the name in `models.yaml`, for the selected provider only, so adding a provider needs no change to `Settings`.
 

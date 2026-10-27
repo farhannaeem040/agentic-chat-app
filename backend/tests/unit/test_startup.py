@@ -82,7 +82,7 @@ def test_bad_model_configuration_stops_before_anything_else(
 
     assert exit_info.value.code == 1
     error = capsys.readouterr().err
-    assert error.startswith("Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):")
+    assert error.startswith("Configuration error. Fix these settings (see .env and backend/config/models.yaml):")
     assert "  OPENAI_API_KEY: missing (needed when LLM_PROVIDER=openai)" in error
 
 

@@ -2,7 +2,7 @@
 
 Every functional requirement and success criterion in [spec.md](spec.md) maps to at least one automated test or a documented manual check (FR-028, NFR-MNT-001). Test paths are under `backend/tests/`; manual checks are sections of [quickstart.md](quickstart.md). Every automated test uses the `fake` provider: no network, no key, no cost.
 
-Run the automated tests with `docker compose run --rm app pytest` (280 tests, about 25 seconds).
+Run the automated tests with `docker compose run --rm app pytest` (278 tests, about 25 seconds).
 
 ## Functional requirements
 
@@ -14,7 +14,7 @@ Run the automated tests with `docker compose run --rm app pytest` (280 tests, ab
 | FR-004 | `unit/test_layers.py` :: `test_only_llm_imports_provider_packages`, `test_db_never_imports_llm`; `unit/test_providers.py` :: `test_classify_error` | |
 | FR-005 | `unit/test_fake_model.py` (all); `integration/test_chat_stream.py` :: `test_a_fake_model_never_needs_the_network` | |
 | FR-006 | `unit/test_config.py` :: `test_tracing_is_refused_in_production`, `test_tracing_needs_its_api_key`, `test_tracing_is_allowed_in_development_and_its_key_is_a_secret`, `test_tracing_is_off_by_default`; `unit/test_tracing.py` (all) | Quickstart 2 step 6 |
-| FR-007 | `unit/test_env_example.py` :: `test_every_setting_is_listed_with_a_comment`, `test_model_and_tracing_keys_are_listed_with_a_comment` | |
+| FR-007 | Retired 2026-10-27: `.env.example` removed (constitution v1.1.0); the new keys are documented in [contracts/configuration.md](contracts/configuration.md) | |
 | FR-008 | `integration/test_chat_stream.py` :: `test_a_message_streams_run_started_deltas_and_done` | Quickstart 3 |
 | FR-009 | `integration/test_chat_stream.py` :: `test_a_message_streams_run_started_deltas_and_done`, `test_an_empty_answer_still_ends_with_done`, `test_a_model_failure_mid_stream_ends_with_one_error_event`; `unit/test_sse_format.py` (all) | Quickstart 3 |
 | FR-010 | `unit/test_stream_answer.py` :: `test_a_rate_limit_is_not_retried`, `test_a_general_failure_is_not_retried`; `integration/test_chat_stream.py` :: `test_a_model_failure_mid_stream_ends_with_one_error_event`, `test_a_rate_limit_has_its_own_category`, `test_an_unexpected_failure_in_our_code_is_an_internal_error`; `unit/test_sse_format.py` :: `test_done_and_error_payloads_match_the_contract` | Quickstart 3 (Ollama not running) |

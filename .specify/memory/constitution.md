@@ -35,9 +35,10 @@ automated tests for every resource type and admin route.
 *Rationale:* conversations are private, including from Admins. (NFR-SEC-008, NFR-SEC-009, BR-003)
 
 ### V. No Secrets in Code, Images or Git
-Configuration MUST come from environment variables only. `.env` is git-ignored, and `.env.example`
-MUST list every key. Images MUST build without secrets, and API keys MUST never reach the browser.
-*Rationale:* a leaked key costs money and trust, and a full `.env.example` makes setup repeatable.
+Configuration MUST come from environment variables only, kept locally in `.env`, which is git-ignored and
+never committed. There is no committed template; every key, its default and its rule are documented in the
+features' `contracts/configuration.md`. Images MUST build without secrets, and API keys MUST never reach the browser.
+*Rationale:* a leaked key costs money and trust; one local `.env` avoids keeping a second copy of the keys in step.
 (NFR-SEC-012, NFR-DEP-008, NFR-DEP-009)
 
 ### VI. Single Source of Truth
@@ -89,4 +90,8 @@ justify it.
 - Every plan MUST pass the Constitution Check in `plan-template.md`. Any violation MUST be justified
   in the plan's Complexity Tracking table, or the plan is changed.
 
-**Version**: 1.0.0 | **Ratified**: 2026-10-21 | **Last Amended**: 2026-10-21
+**Version**: 1.1.0 | **Ratified**: 2026-10-21 | **Last Amended**: 2026-10-27
+
+**Amendment 1.1.0 (2026-10-27, approved by the owner)**: Principle V no longer requires a committed `.env.example`;
+configuration lives only in the local, git-ignored `.env`, and the keys are documented in `contracts/configuration.md`.
+Affects Principle V and SRS NFR-SEC-012, NFR-DEP-008 and NFR-DEP-010.

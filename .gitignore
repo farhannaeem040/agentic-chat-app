@@ -1,7 +1,6 @@
 # secrets and local config
 .env
 .env.*
-!.env.example
 
 # python
 __pycache__/

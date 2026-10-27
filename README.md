@@ -12,10 +12,11 @@ with migrations. No chat yet. See [docs/status.md](docs/status.md).
 
 ## Run
 
-Needs Docker Desktop. A copied `.env` works with no edits for local use.
+Needs Docker Desktop and a local `.env` in the repository root (git-ignored, never committed). Every key, its default
+and its rule are listed in [001 configuration](specs/001-backend-base/contracts/configuration.md) and
+[002 configuration](specs/002-model-and-stream/contracts/configuration.md).
 
 ```
-cp .env.example .env              # PowerShell: Copy-Item .env.example .env
 docker compose up --build         # db starts first, then app; API on http://localhost:8090
 curl http://localhost:8090/readyz # {"status":"ready","checks":{"database":"ok"}}
 ```

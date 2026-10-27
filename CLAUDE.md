@@ -34,8 +34,8 @@ The `project-context` skill does this (start mode) and the end-of-session update
 - Conversation state lives in our own tables (BR-006). Plain CSS tokens, no UI framework.
 
 ## Commands
-- Run everything: `docker compose up --build` then open http://localhost:8090 (needs `.env`, copied from `.env.example`)
-- Backend tests: `docker compose run --rm app pytest` (rebuild with `docker compose build app` after code changes, or mount the source: `docker compose run --rm -v ./backend:/app -v ./.env.example:/app/.env.example app pytest`)
+- Run everything: `docker compose up --build` then open http://localhost:8090 (needs a local `.env`, git-ignored, never committed; keys are listed in the features' `contracts/configuration.md`)
+- Backend tests: `docker compose run --rm app pytest` (rebuild with `docker compose build app` after code changes, or mount the source: `docker compose run --rm -v ./backend:/app app pytest`)
 - Backend lint and types: `docker compose run --rm app sh -c "ruff check . && ruff format --check . && mypy"`
 - New migration: change `backend/app/db/models.py`, then `docker compose run --rm -v ./backend:/app app alembic revision --autogenerate --rev-id NNNN -m "short name"`, then review the generated file by hand
 - Frontend tests and lint: see `frontend/README.md` (once feature 002 exists)

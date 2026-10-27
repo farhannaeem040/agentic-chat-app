@@ -240,7 +240,7 @@ Local deployment with Docker Compose (two containers: the application, which ser
 | NFR-SEC-009 | Every admin endpoint shall check the Admin role on the server. | Must | MS2 |
 | NFR-SEC-010 | Rendered content shall be sanitized, raw HTML shall not be rendered, and external links shall use `rel="noopener noreferrer"`. | Must | MS1 |
 | NFR-SEC-011 | Input limits shall apply: message 8,000 characters, request body 256 KB. | Must | MS1 |
-| NFR-SEC-012 | Secrets shall come from environment variables only. `.env` shall be git-ignored, an `.env.example` shall be provided, and model provider API keys shall never reach the browser or logs. | Must | MS1 |
+| NFR-SEC-012 | Secrets shall come from environment variables only. `.env` shall be git-ignored and never committed (no committed template; constitution v1.1.0), and model provider API keys shall never reach the browser or logs. | Must | MS1 |
 | NFR-SEC-013 | Tool results shall be treated as data, not instructions, and v1 tools shall have no network access. | Must | MS3 |
 | NFR-SEC-014 | The backend shall send security headers: Content-Security-Policy, X-Content-Type-Options, frame-ancestors none, and Referrer-Policy. | Should | MS1 |
 | NFR-SEC-015 | Dependency vulnerability scanning shall run in CI. | Should | MS1 |
@@ -373,9 +373,9 @@ The design is in [architecture.md](architecture.md), section "Deployment". A rev
 | NFR-DEP-005 | Services shall start in dependency order using health checks (database, then application). | Must | MS1 |
 | NFR-DEP-006 | The backend container shall apply pending database migrations on start, repeatably and without data loss. | Must | MS1 |
 | NFR-DEP-007 | Database data shall persist in a named volume across restarts and rebuilds. | Must | MS1 |
-| NFR-DEP-008 | All configuration shall come from environment variables. `.env.example` shall list every key. Startup shall fail with a clear message when a required value is missing. | Must | MS1 |
+| NFR-DEP-008 | All configuration shall come from environment variables, kept locally in `.env`. Every key shall be documented in the features' `contracts/configuration.md`. Startup shall fail with a clear message when a required value is missing. | Must | MS1 |
 | NFR-DEP-009 | Backend and frontend images shall build without secrets and shall not contain `.env` or API keys. Backend containers shall run as a non-root user. | Must | MS1 |
-| NFR-DEP-010 | `.env.example` shall list the provider configuration keys with a working default, and the application shall start and report a clear message if the selected provider cannot be reached or its key is missing. | Must | MS1 |
+| NFR-DEP-010 | The provider configuration keys shall be documented with a working default, and the application shall start and report a clear message if the selected provider cannot be reached or its key is missing. | Must | MS1 |
 | NFR-DEP-011 | A development override shall provide hot reload for both applications and shall publish extra ports on loopback only. | Should | MS1 |
 | NFR-DEP-012 | Container logs shall be rotated (10 MB x 5 files per service) and a documented command shall create the first administrator. | Must | MS1 |
 

@@ -41,7 +41,7 @@ def load_and_capture_error(capsys: pytest.CaptureFixture[str]) -> str:
         load_settings()
     assert exit_info.value.code == 1
     error = capsys.readouterr().err
-    assert error.startswith("Configuration error. Fix these environment variables (see .env.example):")
+    assert error.startswith("Configuration error. Fix these environment variables (see .env):")
     assert TEST_PASSWORD not in error
     return error
 

@@ -187,7 +187,7 @@ def load_settings() -> Settings:
     try:
         return Settings()  # type: ignore[call-arg]  # required values come from the environment
     except ValidationError as error:  # error.errors() = [{"type": "missing", "loc": ("postgres_db",), ...}]
-        print("Configuration error. Fix these environment variables (see .env.example):", file=sys.stderr)
+        print("Configuration error. Fix these environment variables (see .env):", file=sys.stderr)
         for detail in error.errors():  # detail = {"type": "missing", "loc": ("postgres_db",), ...}
             print(f"  {_describe(detail)}", file=sys.stderr)  # "  POSTGRES_DB: missing"
         raise SystemExit(1) from None  # exit code 1, without the Pydantic traceback (it could hold the value)

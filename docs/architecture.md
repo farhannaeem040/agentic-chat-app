@@ -186,20 +186,21 @@ Docker Compose with two services (NFR-DEP-001 to 012):
 
 Single-page-app handling: the backend serves `index.html` for unknown non-API paths, and `/api/...` always takes priority.
 
-Run: `cp .env.example .env`, edit it, then `docker compose up --build` and open `http://localhost:8090`.
+Run: create a local `.env` (git-ignored, never committed), then `docker compose up --build` and open `http://localhost:8090`.
 First admin: `docker compose run --rm app python -m app.cli seed-admin` (prints a one-time invite link).
 
 Development: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up` runs the backend with reload and the Angular
 dev server (`ng serve`) with a proxy for `/api`. Extra ports are published on loopback only.
 
-Configuration is by environment variables only (see `.env.example`). Logs rotate at 10 MB x 5 files.
+Configuration is by environment variables only, kept in the local `.env`; every key is documented in the features'
+`contracts/configuration.md` (constitution v1.1.0, Principle V). Logs rotate at 10 MB x 5 files.
 Backup: `pg_dump` through `docker compose exec db`.
 
 ## 10. Planned repository layout
 
 ```
 agentic-chat-app/
-├── CLAUDE.md, README.md, docker-compose.yml, .env.example
+├── CLAUDE.md, README.md, docker-compose.yml, .env (local only, git-ignored)
 ├── .claude/skills/project-context/
 ├── .specify/                (Spec Kit: constitution, templates, scripts)
 ├── docs/                    (this folder)

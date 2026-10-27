@@ -7,7 +7,7 @@ Run the automated tests with `docker compose run --rm app pytest`.
 | FR | Automated tests (file :: test) | Manual check |
 |----|--------------------------------|--------------|
 | FR-001 | `unit/test_config.py` :: `test_missing_required_key_names_the_key`, `test_invalid_value_names_the_key_and_rule_but_not_the_value`; `unit/test_startup.py` :: `test_unreachable_database_stops_startup` | Quickstart 3 |
-| FR-002 | `unit/test_env_example.py` :: `test_every_setting_is_listed_with_a_comment` | Quickstart 3 (`git check-ignore .env`) |
+| FR-002 | Retired 2026-10-27: `.env.example` removed (constitution v1.1.0); keys documented in [contracts/configuration.md](contracts/configuration.md) | Quickstart 3 (`git check-ignore .env`) |
 | FR-003 | `unit/test_health_without_database.py` :: `test_liveness_answers_without_database`; `integration/test_health.py` :: `test_liveness` | Quickstart 1, 2 |
 | FR-004 | `unit/test_health_without_database.py` :: `test_readiness_reports_not_ready_quickly`; `integration/test_health.py` :: `test_readiness_when_database_is_up` | Quickstart 2 |
 | FR-005 | Both health test files, parametrized over `/healthz`, `/readyz`, `/api/v1/healthz`, `/api/v1/readyz` | Quickstart 1 |

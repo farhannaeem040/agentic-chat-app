@@ -73,28 +73,28 @@ Unknown keys are an error, so a typo cannot pass unnoticed. Entries for provider
 Checked in `main()` right after the environment settings and before the database wait. Startup never contacts the provider. Any problem prints to standard error and exits with code 1. The lines name keys and file entries, never values:
 
 ```text
-Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):
+Configuration error. Fix these settings (see .env and backend/config/models.yaml):
   LLM_PROVIDER: must be one of fake, ollama, openai, anthropic
 ```
 
 ```text
-Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):
+Configuration error. Fix these settings (see .env and backend/config/models.yaml):
   models.yaml: file not found at /app/config/models.yaml
 ```
 
 ```text
-Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):
+Configuration error. Fix these settings (see .env and backend/config/models.yaml):
   models.yaml: providers.openai.main: missing
   models.yaml: providers.ollama.contxt_window: unknown key
 ```
 
 ```text
-Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):
+Configuration error. Fix these settings (see .env and backend/config/models.yaml):
   models.yaml: no entry for LLM_PROVIDER=anthropic (entries: fake, ollama, openai)
 ```
 
 ```text
-Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):
+Configuration error. Fix these settings (see .env and backend/config/models.yaml):
   OPENAI_API_KEY: missing (needed when LLM_PROVIDER=openai)
 ```
 

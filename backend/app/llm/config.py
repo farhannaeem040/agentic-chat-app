@@ -19,7 +19,7 @@ from app.core.config import Settings
 from app.core.masking import add_secret
 
 MODELS_FILE = Path(__file__).resolve().parents[2] / "config" / "models.yaml"  # /app/config/models.yaml
-ERROR_HEADER = "Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):"
+ERROR_HEADER = "Configuration error. Fix these settings (see .env and backend/config/models.yaml):"
 
 # The rule text shown for a bad value of each field. Never the value itself.
 FIELD_RULES = {

@@ -109,7 +109,7 @@ def main() -> None:
     Sample: `python -m app` in the container. Sample result: the server listens on port 8000, or exit code 1.
 
     Sample error output (exit code 1):
-        Configuration error. Fix these settings (see .env.example and backend/config/models.yaml):
+        Configuration error. Fix these settings (see .env and backend/config/models.yaml):
           OPENAI_API_KEY: missing (needed when LLM_PROVIDER=openai)
     """
     settings = load_settings()

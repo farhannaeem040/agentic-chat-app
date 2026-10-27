@@ -7,12 +7,12 @@ Commands are for PowerShell on Windows. Use `curl.exe` (not the PowerShell `curl
 ## Prerequisites
 
 - Docker Desktop running
+- A local `.env` in the repository root with the keys in [configuration.md](contracts/configuration.md) (git-ignored, never committed; constitution v1.1.0 removed `.env.example`)
 - The repository checked out on branch `001-backend-base`
 
 ## 1. Start the stack (User Story 1, SC-001)
 
 ```powershell
-Copy-Item .env.example .env
 docker compose up --build -d
 docker compose ps
 ```
@@ -56,7 +56,7 @@ docker compose run --rm -e LOG_LEVEL=DEBUG -e APP_ENV=production app
 
 Expected: each exits with code 1 and the plain-text message from [configuration.md](contracts/configuration.md) naming the key. The password value never appears.
 
-Also check: `git check-ignore .env` prints `.env`, and every key in [configuration.md](contracts/configuration.md) is in `.env.example`.
+Also check: `git check-ignore .env` prints `.env`.
 
 ## 4. Request IDs and logs (User Story 3, SC-003 to SC-005)
 

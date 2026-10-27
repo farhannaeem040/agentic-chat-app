@@ -4,7 +4,7 @@ How to run the feature and check each user story by hand. The automated tests co
 
 ## Prerequisites
 
-- Docker Desktop running, and `.env` copied from `.env.example` (feature 001).
+- Docker Desktop running, and a local `.env` with the keys in [001](../001-backend-base/contracts/configuration.md) and [002](contracts/configuration.md) `configuration.md` (git-ignored, never committed).
 - For the Ollama checks: Ollama installed on this PC and the model pulled once: `ollama pull qwen3.5:4b`. Ollama listens on port 11434, and the container reaches it at `host.docker.internal`.
 - `curl.exe` (built into Windows 10 and 11). Use `curl.exe`, not `curl`, which in PowerShell is an alias for `Invoke-WebRequest`.
 
