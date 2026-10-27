@@ -42,7 +42,7 @@ run_started  text_delta*  ( done | error )
 
 1. `run_started` is always first and appears once.
 2. Zero or more `text_delta` follow. An empty answer has none and still ends with `done` `complete`.
-3. The stream ends with **exactly one** `done` or **exactly one** `error`, never both and never neither. Nothing follows it. The server then closes the stream.
+3. A stream the client reads to the end ends with **exactly one** `done` or **exactly one** `error`, never both and never neither. Nothing follows it. The server then closes the stream.
 4. If the client closes the connection, no further events are sent; the run is cancelled and saved as `error` (FR-023).
 
 ## Final event and saved status
