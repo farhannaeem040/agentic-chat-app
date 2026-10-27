@@ -29,8 +29,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Lets the container reach Ollama on this PC at host.docker.internal:11434.
+    # Docker Desktop already provides the name; Linux needs this line.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./logs:/app/logs
+      # Model settings, read-only. A change in models.yaml then needs only: docker compose restart app
+      - ./backend/config:/app/config:ro
     # The slim image has no curl, so the check is a one-line Python call.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=2)"]
